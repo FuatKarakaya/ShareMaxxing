@@ -109,7 +109,8 @@ export class IyzicoPaymentProvider implements PaymentProvider {
     if (!result.paymentId || !transactionId || paid === null) return declined(result);
     return {
       ok: true,
-      conversationId: String(result.conversationId ?? ''),
+      // basketId and paidPrice come from the stored payment. conversationId is not used:
+      // iyzico only echoes the conversationId of this retrieve request.
       basketId: String(result.basketId ?? ''),
       paidAmountMinor: paid,
       providerPaymentId: String(result.paymentId),

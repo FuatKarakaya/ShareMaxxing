@@ -107,8 +107,7 @@ export async function handleCheckoutCallback(
 
   const result: CheckoutResult = await provider.getCheckoutResult(token);
   if (result.ok && (
-    result.conversationId !== paymentId
-    || result.basketId !== bookingId
+    result.basketId !== bookingId
     || result.paidAmountMinor !== payment.amountMinor
   )) {
     // Not this payment's result (or a changed amount). Leave this payment untouched.
