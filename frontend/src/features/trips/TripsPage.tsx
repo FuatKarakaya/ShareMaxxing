@@ -1,6 +1,6 @@
 import { ReportButton } from '../content/ReportButton'
 import { useState } from 'react'
-import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Route, Routes, useMatch, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { PageLayout } from '../../components/layout/PageLayout'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
@@ -13,6 +13,7 @@ import { StudentSignIn } from '../content/StudentSignIn'
 import { useAction, useResource } from '../content/hooks'
 import { clearStudentSession, contentRequest, useStudentSession } from '../content/session'
 import { BookSeatAction, MyBookingsList } from '../bookings/BookingScreens'
+import { PaymentResultPage } from '../payments/PaymentResultPage'
 import { formatDateTime, formatPriceTl } from './format'
 
 type City = { code: number; name: string }
@@ -67,10 +68,12 @@ function validateRoutePair(originCode: number, destinationCode: number): string 
 
 export function TripsPage() {
   const session = useStudentSession()
+  // The payment result page also opens without login: coming back from the payment page reloads the app.
+  const paymentResult = useMatch('/yolculuklar/odeme/sonuc')
   return (
     <PageLayout title="Yol arkadaşlığı" description="İstanbul’a giden ya da İstanbul’dan yola çıkan İTÜ’lülerle yolunu paylaş.">
       {!session ? (
-        <StudentSignIn />
+        paymentResult ? <PaymentResultPage /> : <StudentSignIn />
       ) : (
         <>
           <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -84,6 +87,7 @@ export function TripsPage() {
             <Route index element={<TripSearch />} />
             <Route path="benim" element={<MyTripsList />} />
             <Route path="rezervasyonlarim" element={<MyBookingsList />} />
+            <Route path="odeme/sonuc" element={<PaymentResultPage />} />
             <Route path="yeni" element={<TripEditor />} />
             <Route path=":tripId/duzenle" element={<EditTrip />} />
             <Route path=":tripId" element={<TripDetail />} />
