@@ -23,6 +23,11 @@ function failureMessage(code: string | null) {
   return (code && Object.prototype.hasOwnProperty.call(FAILURE_MESSAGES, code) ? FAILURE_MESSAGES[code] : undefined) ?? GENERIC_FAILURE
 }
 
+// The bank or iyzico refused the card, so no money was taken.
+function isCardDecline(code: string | null) {
+  return code === 'DECLINED' || Boolean(code?.startsWith('IYZICO_'))
+}
+
 function Result({ status, code }: { status: string | null; code: string | null }) {
   switch (status) {
     case 'success':
@@ -35,7 +40,12 @@ function Result({ status, code }: { status: string | null; code: string | null }
       return (
         <Alert variant="error" title="Ödeme tamamlanamadı">
           <p>{failureMessage(code)}</p>
-          <p className="mt-2">Kartınızdan ücret alınmadı. Rezervasyon süresi dolmadan Rezervasyonlarım sayfasından yeniden ödeyebilirsiniz.</p>
+          {isCardDecline(code) ? (
+            <p className="mt-2">Kartınızdan ücret alınmadı. Rezervasyon süresi dolmadan Rezervasyonlarım sayfasından yeniden ödeyebilirsiniz.</p>
+          ) : (
+            // The result could not be verified, so money may have been taken.
+            <p className="mt-2">Kartınızdan ücret alınmış olabilir. Yeniden ödemeden önce Rezervasyonlarım sayfasından rezervasyonunuzun durumunu kontrol edin.</p>
+          )}
         </Alert>
       )
     case 'pending':

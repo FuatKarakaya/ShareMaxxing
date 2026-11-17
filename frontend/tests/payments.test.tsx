@@ -135,6 +135,13 @@ describe('payment result page (opens without login)', () => {
     open('/yolculuklar/odeme/sonuc?status=failed&code=IYZICO_10051')
     expect(await screen.findByRole('alert')).toHaveTextContent('Ödeme tamamlanamadı')
     expect(screen.getByRole('alert')).toHaveTextContent('Kartınızın bakiyesi yetersiz.')
+    expect(screen.getByRole('alert')).toHaveTextContent('Kartınızdan ücret alınmadı.')
+  })
+
+  test('does not claim the card was not charged when the result could not be verified', async () => {
+    open('/yolculuklar/odeme/sonuc?status=failed&code=RESULT_MISMATCH')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kartınızdan ücret alınmış olabilir.')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('ücret alınmadı')
   })
 
   test('falls back to a general message for unknown codes and ignores text from the link', async () => {
