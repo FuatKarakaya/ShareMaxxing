@@ -290,7 +290,7 @@ test('emits payment HELD, late-expired, and anonymous askıda bilet FUNDING noti
   });
   await prisma.booking.update({
     where: { id: bookingId2 },
-    data: { reservationExpiresAt: new Date(Date.now() - 60_000) },
+    data: { createdAt: futureDate(-2), reservationExpiresAt: futureDate(-1) },
   });
   const cb2 = await handleCheckoutCallback(provider2, checkout2.paymentId, 'tok-late');
   expect(cb2.status).toBe('expired');
@@ -300,18 +300,30 @@ test('emits payment HELD, late-expired, and anonymous askıda bilet FUNDING noti
 
   // 3) Anonymous askıda bilet funded notification preserves privacy
   await prisma.notification.deleteMany({ where: { recipient: { email: { startsWith: prefix } } } });
+  const fundedTrip = await prisma.trip.create({
+    data: {
+      driverId: driver.id,
+      originCityCode: 34,
+      destinationCityCode: 35,
+      departureAt: futureDate(40),
+      seatCapacity: 2,
+      priceMinor: 22000n,
+      status: 'PUBLISHED',
+    },
+  });
+  ledgerBackedTripIds.push(fundedTrip.id);
   const sponsorReq = await prisma.sponsorshipRequest.create({
     data: {
-      tripId: trip.id,
+      tripId: fundedTrip.id,
       recipientId: passenger.id,
       amountMinor: 22000n,
       status: 'OPEN',
-      expiresAt: futureDate(36),
+      expiresAt: futureDate(40),
     },
   });
   const book3 = await prisma.booking.create({
     data: {
-      tripId: trip.id,
+      tripId: fundedTrip.id,
       passengerId: passenger.id,
       sponsorshipRequestId: sponsorReq.id,
       priceMinor: 22000n,
@@ -388,7 +400,8 @@ test('supports released/refunded/moderation helpers and deduplicates 24h ride-en
       passengerId: passenger.id,
       priceMinor: 20000n,
       status: 'CONFIRMED',
-      reservationExpiresAt: futureDate(-24),
+      createdAt: futureDate(-26),
+      reservationExpiresAt: futureDate(-25),
     },
   });
 
@@ -410,7 +423,8 @@ test('supports released/refunded/moderation helpers and deduplicates 24h ride-en
       passengerId: otherPassenger.id,
       priceMinor: 15000n,
       status: 'CONFIRMED',
-      reservationExpiresAt: futureDate(-9),
+      createdAt: futureDate(-12),
+      reservationExpiresAt: futureDate(-11),
     },
   });
 
