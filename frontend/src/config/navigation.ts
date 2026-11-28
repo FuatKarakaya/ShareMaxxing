@@ -3,6 +3,14 @@ import { TripsPage } from '../features/trips/TripsPage'
 import { HousingPage } from '../features/housing/HousingPage'
 import { ForumPage } from '../features/forum/ForumPage'
 import { ProfilePage } from '../features/profiles/ProfilePage'
+import { SignUpPage } from '../features/auth/SignUpPage'
+import { VerifyEmailPage } from '../features/auth/VerifyEmailPage'
+
+// Routed pages that are not shown in the main menu or as home cards.
+export const standalonePages: { path: string; title: string; page: ComponentType }[] = [
+  { path: '/kayit', title: 'Kayıt ol', page: SignUpPage },
+  { path: '/dogrula', title: 'E-posta doğrulama', page: VerifyEmailPage },
+]
 
 type Section = { path: string; title: string; description: string; symbol: string; accent: string; page?: ComponentType }
 export const sections: Section[] = [

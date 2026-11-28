@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Form } from '../../components/ui/Form'
@@ -24,6 +25,7 @@ export function StudentSignIn() {
       <Button type="submit" loading={busy}>Giriş yap</Button>
       {error && <Alert variant="error" title="Giriş yapılamadı">{error}</Alert>}
     </Form>
+    <p className="text-sm text-muted">Hesabın yok mu? <Link className="font-semibold text-brand underline" to="/kayit">Kayıt ol</Link> · Kodun var mı? <Link className="font-semibold text-brand underline" to="/dogrula">Hesabını doğrula</Link></p>
     <p className="text-sm text-muted">Bu oturum yalnızca açık sayfada tutulur; sayfayı yenilerseniz tekrar giriş gerekir.</p>
     <LinkButton to="/" variant="ghost">Ana sayfaya dön</LinkButton>
   </div>
