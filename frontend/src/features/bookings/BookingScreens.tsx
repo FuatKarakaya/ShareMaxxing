@@ -19,9 +19,12 @@ type Booking = {
   priceMinor: number
   paymentStatus: PaymentStatus | null
   reservationExpiresAt: string
+  passengerCompletedAt?: string | null
+  completedAt?: string | null
   trip: {
     id: string
     departureAt: string
+    driverCompletedAt?: string | null
     originCity: City
     destinationCity: City
     driver: { id: string; displayName: string }
@@ -123,6 +126,19 @@ function CancelBookingAction({ onCancel }: { onCancel: () => Promise<void> }) {
   )
 }
 
+function CompleteBookingAction({ onComplete }: { onComplete: () => Promise<void> }) {
+  const action = useAction()
+
+  return (
+    <div className="space-y-3">
+      <Button loading={action.busy} onClick={() => { void action.run(onComplete) }}>
+        Yolculuk tamamlandı
+      </Button>
+      {action.error && <Alert variant="error" title="Yolculuk tamamlanamadı">{action.error}</Alert>}
+    </div>
+  )
+}
+
 export function MyBookingsList() {
   const list = useResource<{ bookings: Booking[] }>('/bookings')
   const location = useLocation()
@@ -146,45 +162,74 @@ export function MyBookingsList() {
             </div>
           )}
           <div className="grid gap-4">
-            {list.data.bookings.map((booking) => (
-              <Card key={booking.id}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xl font-bold">
-                    <Link className="text-brand underline" to={`/yolculuklar/${booking.trip.id}`}>
-                      {booking.trip.originCity.name} → {booking.trip.destinationCity.name}
-                    </Link>
-                  </h3>
-                  <span className="rounded-lg bg-surface px-3 py-1 text-sm font-semibold">{STATUS_LABELS[booking.status]}</span>
-                </div>
-                <p className="mt-2 text-sm text-muted">
-                  Sürücü: <Link className="text-brand underline" to={`/profil/${booking.trip.driver.id}`}>{booking.trip.driver.displayName}</Link> · Kalkış: {formatDateTime(booking.trip.departureAt)} · Ücret: {formatPriceTl(booking.priceMinor)}
-                </p>
-                <p className="mt-1 text-sm text-muted">
-                  Ödeme: {booking.paymentStatus ? PAYMENT_LABELS[booking.paymentStatus] : 'Ödeme yapılmadı'}
-                </p>
-                {booking.status === 'PENDING_PAYMENT' && (
-                  <p className="mt-3">
-                    Koltuğunuz {formatDateTime(booking.reservationExpiresAt)} saatine kadar ayrıldı. Bu süre içinde ödeme tamamlanmazsa rezervasyon düşer.
+            {list.data.bookings.map((booking) => {
+              const hasDeparted = new Date(booking.trip.departureAt).getTime() <= Date.now()
+              return (
+                <Card key={booking.id}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xl font-bold">
+                      <Link className="text-brand underline" to={`/yolculuklar/${booking.trip.id}`}>
+                        {booking.trip.originCity.name} → {booking.trip.destinationCity.name}
+                      </Link>
+                    </h3>
+                    <span className="rounded-lg bg-surface px-3 py-1 text-sm font-semibold">{STATUS_LABELS[booking.status]}</span>
+                  </div>
+                  <p className="mt-2 text-sm text-muted">
+                    Sürücü: <Link className="text-brand underline" to={`/profil/${booking.trip.driver.id}`}>{booking.trip.driver.displayName}</Link> · Kalkış: {formatDateTime(booking.trip.departureAt)} · Ücret: {formatPriceTl(booking.priceMinor)}
                   </p>
-                )}
-                {booking.status === 'PENDING_PAYMENT' && booking.paymentStatus === 'PENDING' && (
-                  <p className="mt-2 text-sm">Önceki ödeme denemesinin sonucu bekleniyor. Az önce ödeme yaptıysanız tekrar ödemeden önce birkaç dakika bekleyip sayfayı yenileyin.</p>
-                )}
-                {booking.status === 'PENDING_PAYMENT' && (
-                  <div className="mt-5">
-                    <PayBookingAction bookingId={booking.id} />
-                  </div>
-                )}
-                {(booking.status === 'PENDING_PAYMENT' || booking.status === 'CONFIRMED') && (
-                  <div className="mt-5">
-                    <CancelBookingAction onCancel={async () => {
-                      await contentRequest(`/bookings/${booking.id}/cancel`, { method: 'POST' })
-                      list.reload()
-                    }} />
-                  </div>
-                )}
-              </Card>
-            ))}
+                  <p className="mt-1 text-sm text-muted">
+                    Ödeme: {booking.paymentStatus ? PAYMENT_LABELS[booking.paymentStatus] : 'Ödeme yapılmadı'}
+                  </p>
+                  {booking.status === 'PENDING_PAYMENT' && (
+                    <p className="mt-3">
+                      Koltuğunuz {formatDateTime(booking.reservationExpiresAt)} saatine kadar ayrıldı. Bu süre içinde ödeme tamamlanmazsa rezervasyon düşer.
+                    </p>
+                  )}
+                  {booking.status === 'PENDING_PAYMENT' && booking.paymentStatus === 'PENDING' && (
+                    <p className="mt-2 text-sm">Önceki ödeme denemesinin sonucu bekleniyor. Az önce ödeme yaptıysanız tekrar ödemeden önce birkaç dakika bekleyip sayfayı yenileyin.</p>
+                  )}
+                  {booking.status === 'PENDING_PAYMENT' && (
+                    <div className="mt-5">
+                      <PayBookingAction bookingId={booking.id} />
+                    </div>
+                  )}
+                  {(booking.status === 'PENDING_PAYMENT' || (booking.status === 'CONFIRMED' && !hasDeparted)) && (
+                    <div className="mt-5">
+                      <CancelBookingAction onCancel={async () => {
+                        await contentRequest(`/bookings/${booking.id}/cancel`, { method: 'POST' })
+                        list.reload()
+                      }} />
+                    </div>
+                  )}
+                  {booking.status === 'CONFIRMED' && hasDeparted && (
+                    <div className="mt-5 space-y-3">
+                      {!booking.passengerCompletedAt ? (
+                        <>
+                          {booking.trip.driverCompletedAt && (
+                            <p className="text-sm text-muted">
+                              Sürücü yolculuğu tamamladı. Onayladığınızda yolculuk tamamlanır.
+                            </p>
+                          )}
+                          <CompleteBookingAction onComplete={async () => {
+                            await contentRequest(`/bookings/${booking.id}/complete`, { method: 'POST' })
+                            list.reload()
+                          }} />
+                        </>
+                      ) : (
+                        <p className="text-sm text-muted">
+                          Yolculuk bitiş onayınız alındı. Sürücü onayı bekleniyor (kalkıştan 48 saat sonra otomatik tamamlanır).
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {booking.status === 'COMPLETED' && (
+                    <p className="mt-4 text-sm font-medium text-muted">
+                      {booking.completedAt ? `Yolculuk tamamlandı (${formatDateTime(booking.completedAt)}).` : 'Yolculuk tamamlandı.'}
+                    </p>
+                  )}
+                </Card>
+              )
+            })}
           </div>
         </>
       )}

@@ -31,6 +31,7 @@ type TripItem = {
   priceMinor: number
   description: string | null
   contactDetails: string | null
+  driverCompletedAt?: string | null
   originCity: City
   destinationCity: City
   driver: { id: string; displayName: string }
@@ -120,6 +121,71 @@ function CancelTripAction({ onCancel }: { onCancel: () => Promise<void> }) {
       {action.error && <Alert variant="error" title="Yolculuk iptal edilemedi">{action.error}</Alert>}
     </div>
   )
+}
+
+function CompleteRideAction({ onComplete }: { onComplete: () => Promise<void> }) {
+  const action = useAction()
+
+  return (
+    <div className="space-y-3">
+      <Button loading={action.busy} onClick={() => { void action.run(onComplete) }}>
+        Yolculuk tamamlandı
+      </Button>
+      {action.error && <Alert variant="error" title="Yolculuk tamamlanamadı">{action.error}</Alert>}
+    </div>
+  )
+}
+
+function DriverTripControls({
+  trip,
+  onCompleted,
+  onCancelled,
+}: {
+  trip: TripItem
+  onCompleted: () => void
+  onCancelled: () => void
+}) {
+  const hasDeparted = new Date(trip.departureAt).getTime() <= Date.now()
+
+  if (trip.status === 'PUBLISHED' && !hasDeparted) {
+    return (
+      <div className="mt-5 flex flex-wrap items-start gap-3">
+        <LinkButton to={`/yolculuklar/${trip.id}/duzenle`} variant="secondary">Yolculuğu düzenle</LinkButton>
+        <CancelTripAction onCancel={async () => {
+          await contentRequest(`/trips/${trip.id}/cancel`, { method: 'POST' })
+          onCancelled()
+        }} />
+      </div>
+    )
+  }
+
+  if (trip.status === 'PUBLISHED' && hasDeparted) {
+    if (!trip.driverCompletedAt) {
+      return (
+        <div className="mt-5">
+          <CompleteRideAction onComplete={async () => {
+            await contentRequest(`/trips/${trip.id}/complete`, { method: 'POST' })
+            onCompleted()
+          }} />
+        </div>
+      )
+    }
+    return (
+      <p className="mt-4 text-sm text-muted">
+        Sürücü onayı verildi. Yolcu onayları tamamlandığında (veya kalkıştan 48 saat sonra otomatik) yolculuk kapanır.
+      </p>
+    )
+  }
+
+  if (trip.status === 'COMPLETED') {
+    return (
+      <p className="mt-4 text-sm font-medium text-muted">
+        {trip.driverCompletedAt ? `Yolculuk tamamlandı (${formatDateTime(trip.driverCompletedAt)}).` : 'Yolculuk tamamlandı.'}
+      </p>
+    )
+  }
+
+  return null
 }
 
 function TripSearch() {
@@ -277,14 +343,12 @@ function TripDetail() {
         <h3 className="mt-6 font-bold">İletişim</h3>
         <p className="mt-2 whitespace-pre-wrap">{trip.contactDetails || 'Sürücü iletişim bilgisi paylaşmadı.'}</p>
 
-        {isDriver && trip.status === 'PUBLISHED' && (
-          <div className="mt-6 flex flex-wrap items-start gap-3">
-            <LinkButton to={`/yolculuklar/${trip.id}/duzenle`} variant="secondary">Yolculuğu düzenle</LinkButton>
-            <CancelTripAction onCancel={async () => {
-              await contentRequest(`/trips/${trip.id}/cancel`, { method: 'POST' })
-              navigate('/yolculuklar/benim')
-            }} />
-          </div>
+        {isDriver && (
+          <DriverTripControls
+            trip={trip}
+            onCompleted={() => { detail.reload() }}
+            onCancelled={() => { navigate('/yolculuklar/benim') }}
+          />
         )}
 
         <div className="mt-4">
@@ -357,15 +421,7 @@ function MyTripsList() {
                 {trip.contactDetails && (
                   <p className="mt-2 whitespace-pre-wrap text-sm text-muted">İletişim: {trip.contactDetails}</p>
                 )}
-                {trip.status === 'PUBLISHED' && (
-                  <div className="mt-5 flex flex-wrap items-start gap-3">
-                    <LinkButton to={`/yolculuklar/${trip.id}/duzenle`} variant="secondary">Yolculuğu düzenle</LinkButton>
-                    <CancelTripAction onCancel={async () => {
-                      await contentRequest(`/trips/${trip.id}/cancel`, { method: 'POST' })
-                      list.reload()
-                    }} />
-                  </div>
-                )}
+                <DriverTripControls trip={trip} onCompleted={() => { list.reload() }} onCancelled={() => { list.reload() }} />
               </Card>
             ))}
           </div>

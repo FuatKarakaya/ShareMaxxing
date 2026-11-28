@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../auth/middleware';
+import { confirmDriverCompletion } from '../completion/service';
 import {
   cancelTrip,
   createTrip,
@@ -83,6 +84,15 @@ export function createTripRouter(): Router {
     try {
       const trip = await cancelTrip(res.locals.user.id, parseUuid(req.params.tripId, 'tripId'));
       res.json({ trip });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/:tripId/complete', async (req, res, next) => {
+    try {
+      const result = await confirmDriverCompletion(res.locals.user.id, parseUuid(req.params.tripId, 'tripId'));
+      res.json(result);
     } catch (error) {
       next(error);
     }
