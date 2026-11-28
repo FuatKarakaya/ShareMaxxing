@@ -17,6 +17,7 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:mock": "tsx prisma/seed-mock.ts",
+    "db:seed:demo": "tsx prisma/seed-demo.ts",
     "ledger:check": "tsx scripts/ledger-check.ts",
     "forum:index": "tsx scripts/index-forum.ts",
     "loadtest": "tsx scripts/load-test.ts",
