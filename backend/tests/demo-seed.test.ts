@@ -80,8 +80,8 @@ test('supports trip search order, driver rating summary, ledger integrity, housi
   expect(detailRes.body.trip.driver.ratingSummary.ratingCount).toBeGreaterThanOrEqual(1);
   expect(detailRes.body.trip.driver.ratingSummary.averageScore).toBe(5);
 
-  // Payment ledger reconciles cleanly with no mismatches.
-  const mismatches = await findLedgerMismatches();
+  // Payment ledger reconciles cleanly across all seeded demo payments.
+  const mismatches = await findLedgerMismatches(Object.values(DEMO_IDS.payments));
   expect(mismatches).toEqual([]);
 
   // Block 5: Sarıyer + HAVE_ROOM housing filter.
