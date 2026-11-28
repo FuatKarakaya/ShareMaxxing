@@ -12,7 +12,7 @@ export type FakeOutcome =
   | 'declined'
   | 'timeout'
   // A success whose details do not match the payment: the service must not confirm it.
-  | { tamper: 'amount' | 'conversationId' | 'basketId' };
+  | { tamper: 'amount' | 'basketId' };
 
 type FakeCheckout = {
   request: StartCheckoutRequest;
@@ -57,7 +57,6 @@ export class FakePaymentProvider implements PaymentProvider {
     const tamper = typeof outcome === 'object' ? outcome.tamper : null;
     return {
       ok: true,
-      conversationId: tamper === 'conversationId' ? randomUUID() : request.paymentId,
       basketId: tamper === 'basketId' ? randomUUID() : request.bookingId,
       paidAmountMinor: tamper === 'amount' ? request.amountMinor - 1n : request.amountMinor,
       ...checkout.paid,

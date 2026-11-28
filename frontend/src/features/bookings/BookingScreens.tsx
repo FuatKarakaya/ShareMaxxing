@@ -75,6 +75,32 @@ export function BookSeatAction({ tripId }: { tripId: string }) {
   )
 }
 
+// Starts the payment and sends the browser to the payment page (iyzico, or the local test page).
+function PayBookingAction({ bookingId }: { bookingId: string }) {
+  const action = useAction()
+
+  return (
+    <div className="space-y-3">
+      <Button
+        loading={action.busy}
+        onClick={() => {
+          void action.run(async () => {
+            const { paymentPageUrl } = await contentRequest<{ paymentId: string; paymentPageUrl: string }>('/payments/checkout', {
+              method: 'POST',
+              body: JSON.stringify({ bookingId }),
+            })
+            if (!/^https?:\/\//.test(paymentPageUrl)) throw new Error('Invalid payment page URL')
+            window.location.assign(paymentPageUrl)
+          })
+        }}
+      >
+        Öde
+      </Button>
+      {action.error && <Alert variant="error" title="Ödeme başlatılamadı">{action.error}</Alert>}
+    </div>
+  )
+}
+
 function CancelBookingAction({ onCancel }: { onCancel: () => Promise<void> }) {
   const [confirm, setConfirm] = useState(false)
   const action = useAction()
@@ -105,7 +131,11 @@ export function MyBookingsList() {
   return (
     <div className="space-y-5">
       <h2 className="text-xl font-bold">Rezervasyonlarım</h2>
-      {justBooked && <Alert variant="success" title="Koltuğunuz ayrıldı">Rezervasyonunuz aşağıdaki listede.</Alert>}
+      {justBooked && (
+        <Alert variant="success" title="Koltuğunuz ayrıldı">
+          Rezervasyonunuz aşağıdaki listede. Koltuğu kesinleştirmek için 15 dakika içinde ödeme yapın.
+        </Alert>
+      )}
       <ResourceState {...list} />
       {list.data && (
         <>
@@ -136,6 +166,14 @@ export function MyBookingsList() {
                   <p className="mt-3">
                     Koltuğunuz {formatDateTime(booking.reservationExpiresAt)} saatine kadar ayrıldı. Bu süre içinde ödeme tamamlanmazsa rezervasyon düşer.
                   </p>
+                )}
+                {booking.status === 'PENDING_PAYMENT' && booking.paymentStatus === 'PENDING' && (
+                  <p className="mt-2 text-sm">Önceki ödeme denemesinin sonucu bekleniyor. Az önce ödeme yaptıysanız tekrar ödemeden önce birkaç dakika bekleyip sayfayı yenileyin.</p>
+                )}
+                {booking.status === 'PENDING_PAYMENT' && (
+                  <div className="mt-5">
+                    <PayBookingAction bookingId={booking.id} />
+                  </div>
                 )}
                 {(booking.status === 'PENDING_PAYMENT' || booking.status === 'CONFIRMED') && (
                   <div className="mt-5">

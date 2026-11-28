@@ -168,7 +168,7 @@ test('an uncertain result keeps the payment pending, and checkout reuses it', as
   expect(again.checkoutToken).not.toBe(first.checkoutToken);
 });
 
-test.each(['amount', 'conversationId', 'basketId'] as const)('a result with a different %s is not accepted', async field => {
+test.each(['amount', 'basketId'] as const)('a result with a different %s is not accepted', async field => {
   const { passenger, bookingId } = await pendingBooking();
   const { paymentId, checkoutToken } = await startPayment(passenger.token, bookingId);
   provider.setOutcome(checkoutToken, { tamper: field });

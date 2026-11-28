@@ -5,7 +5,8 @@
 // Amounts are TL in minor units (kuruş); the currency is always TRY.
 
 export type StartCheckoutRequest = {
-  // payments.id, sent to iyzico as conversationId and checked again on the callback.
+  // payments.id, sent to iyzico as conversationId (for tracing only: iyzico's result
+  // does not return it, it only echoes the conversationId of each request).
   paymentId: string;
   // bookings.id, sent to iyzico as basketId.
   bookingId: string;
@@ -33,7 +34,6 @@ export type StartCheckoutResult =
 export type CheckoutResult =
   | {
     ok: true;
-    conversationId: string;
     basketId: string;
     paidAmountMinor: bigint;
     providerPaymentId: string;

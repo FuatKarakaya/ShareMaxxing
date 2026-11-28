@@ -33,7 +33,7 @@ describe('fake payment provider', () => {
     const { request, token } = await started(provider);
     const result = await provider.getCheckoutResult(token);
     expect(result).toMatchObject({
-      ok: true, conversationId: request.paymentId, basketId: request.bookingId, paidAmountMinor: 25_000n,
+      ok: true, basketId: request.bookingId, paidAmountMinor: 25_000n,
     });
   });
 
