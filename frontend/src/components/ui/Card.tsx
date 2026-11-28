@@ -1,5 +1,8 @@
 import type { HTMLAttributes } from 'react'
+import { cardClasses, type CardOptions } from './cardStyles'
 
-export function Card({ className = '', ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} className={`rounded-2xl border border-line bg-white p-6 sm:p-7 ${className}`} />
+type CardProps = HTMLAttributes<HTMLDivElement> & CardOptions
+
+export function Card({ className = '', interactive = false, flush = false, ...props }: CardProps) {
+  return <div {...props} className={cardClasses({ interactive, flush }, className)} />
 }
