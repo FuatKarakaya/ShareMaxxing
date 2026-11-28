@@ -28,11 +28,11 @@ let donor: { id: string; token: string };
 
 const ledgerBackedTripIds: string[] = [];
 
-async function makeVerifiedStudent(label: string) {
+async function makeVerifiedStudent(slug: string, displayName: string) {
   const row = await prisma.user.create({
     data: {
-      email: `${prefix}-${label}-${randomUUID()}@itu.edu.tr`,
-      displayName: label,
+      email: `${prefix}-${slug}-${randomUUID()}@itu.edu.tr`,
+      displayName,
       passwordHash: 'unused',
       emailVerifiedAt: new Date(),
     },
@@ -84,10 +84,10 @@ function makeSuccessProvider(bookingId: string, amountMinor: bigint): PaymentPro
 
 beforeAll(async () => {
   process.env.JWT_SECRET = 'integration-test-secret-only-at-least-32-characters';
-  driver = await makeVerifiedStudent('Sürücü');
-  passenger = await makeVerifiedStudent('Yolcu Bir');
-  otherPassenger = await makeVerifiedStudent('Yolcu İki');
-  donor = await makeVerifiedStudent('Bağışçı');
+  driver = await makeVerifiedStudent('driver', 'Sürücü');
+  passenger = await makeVerifiedStudent('passenger-1', 'Yolcu Bir');
+  otherPassenger = await makeVerifiedStudent('passenger-2', 'Yolcu İki');
+  donor = await makeVerifiedStudent('donor', 'Bağışçı');
 });
 
 beforeEach(async () => {
