@@ -49,6 +49,7 @@ beforeEach(() => {
       return json({ accessToken: 'test-token', user: { id: 'passenger-1', displayName: 'Elif', role: 'USER' } })
     }
     if (url.pathname === '/api/bookings' && method === 'GET') return json({ bookings })
+    if (url.pathname === '/api/waitlist' && method === 'GET') return json({ entries: [] })
     if (url.pathname === '/api/payments/checkout' && method === 'POST') {
       if (checkoutError) return json({ error: checkoutError }, checkoutError.status)
       return json({ paymentId: 'payment-1', paymentPageUrl: 'https://sandbox-cpp.iyzipay.com?token=abc' }, 201)
