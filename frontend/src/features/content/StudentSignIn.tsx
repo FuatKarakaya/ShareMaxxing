@@ -68,7 +68,7 @@ export function StudentSignIn() {
         </Form>
         <p className="flex gap-2 text-sm text-muted">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          Bu oturum yalnızca açık sayfada tutulur; sayfayı yenilerseniz tekrar giriş gerekir.
+          Oturumun sayfalar arasında korunur; paylaşımlı bir cihaz kullanıyorsan işin bitince çıkış yap.
         </p>
         <div className="border-t border-line pt-4">
           <LinkButton to="/" variant="ghost" className="-ml-3">
