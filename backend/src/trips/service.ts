@@ -1,6 +1,7 @@
 import { Prisma, type BookingStatus, type SponsorshipStatus } from '@prisma/client';
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
+import { notifyTripCancelled } from '../notifications/events';
 import {
   validateCreateTrip,
   validateRouteCities,
@@ -14,7 +15,7 @@ const SEAT_HOLDING_STATUSES: BookingStatus[] = ['PENDING_PAYMENT', 'CONFIRMED', 
 // Sponsorship requests considered live for trip freeze rules (databaseplan.md 3 & 4.3).
 const LIVE_SPONSORSHIP_STATUSES: SponsorshipStatus[] = ['OPEN', 'FUNDING', 'FUNDED'];
 
-const tripSelect = {
+export const tripSelect = {
   id: true,
   status: true,
   departureAt: true,
@@ -38,9 +39,9 @@ const tripSelect = {
   },
 } satisfies Prisma.TripSelect;
 
-type TripRow = Prisma.TripGetPayload<{ select: typeof tripSelect }>;
+export type TripRow = Prisma.TripGetPayload<{ select: typeof tripSelect }>;
 
-function toTripResponse(row: TripRow) {
+export function toTripResponse(row: TripRow) {
   const { _count, priceMinor, ...trip } = row;
   const occupiedSeats = _count.bookings;
   const freeSeats = Math.max(0, trip.seatCapacity - occupiedSeats);
@@ -204,8 +205,13 @@ export async function cancelTrip(driverId: string, tripId: string) {
 
     await expireStaleHoldsAndRequests(tx, tripId, now);
 
+    const affectedBookings = await tx.booking.findMany({
+      where: { tripId, status: { in: ['PENDING_PAYMENT', 'CONFIRMED'] } },
+      select: { passengerId: true },
+    });
+
     // Cancel all active passenger bookings and open/funding askıda bilet requests on this trip (FR-09).
-    // TODO(WBS-11.1): trigger refunds for CONFIRMED bookings with HELD payments and send cancellation notifications (WBS-22.2).
+    // TODO(WBS-11.1): trigger refunds for CONFIRMED bookings with HELD payments.
     await tx.booking.updateMany({
       where: { tripId, status: { in: ['PENDING_PAYMENT', 'CONFIRMED'] } },
       data: { status: 'CANCELLED', cancelledAt: now },
@@ -215,11 +221,21 @@ export async function cancelTrip(driverId: string, tripId: string) {
       data: { status: 'CANCELLED' },
     });
 
-    return tx.trip.update({
+    const cancelled = await tx.trip.update({
       where: { id: tripId },
       data: { status: 'CANCELLED', cancelledAt: now },
       select: tripSelect,
     });
+
+    await notifyTripCancelled(tx, {
+      tripId,
+      driverId,
+      passengerIds: affectedBookings.map(item => item.passengerId),
+      originCityName: cancelled.originCity.name,
+      destinationCityName: cancelled.destinationCity.name,
+    });
+
+    return cancelled;
   });
 
   return toTripResponse(row);

@@ -13,6 +13,7 @@ export type TripItem = {
   priceMinor: number
   description: string | null
   contactDetails: string | null
+  driverCompletedAt?: string | null
   originCity: City
   destinationCity: City
   driver: { id: string; displayName: string }

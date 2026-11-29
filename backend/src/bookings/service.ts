@@ -1,6 +1,7 @@
 import { Prisma, type BookingStatus } from '@prisma/client';
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
+import { notifyBookingCancelled, notifyBookingCreated } from '../notifications/events';
 import { markBooked, refreshWaitlist, seatsOfferedToOthers } from '../waitlist/service';
 
 // A PENDING_PAYMENT booking holds its seat this long while the passenger pays (database plan 4.2).
@@ -9,11 +10,13 @@ const RESERVATION_MINUTES = 15;
 // These bookings occupy a seat. Same list as the trip_availability view.
 const SEAT_HOLDING: BookingStatus[] = ['PENDING_PAYMENT', 'CONFIRMED', 'COMPLETED'];
 
-const bookingSelect = {
+export const bookingSelect = {
   id: true,
   status: true,
   priceMinor: true,
   reservationExpiresAt: true,
+  passengerCompletedAt: true,
+  completedAt: true,
   cancelledAt: true,
   createdAt: true,
   trip: {
@@ -21,6 +24,7 @@ const bookingSelect = {
       id: true,
       departureAt: true,
       status: true,
+      driverCompletedAt: true,
       originCity: { select: { code: true, name: true } },
       destinationCity: { select: { code: true, name: true } },
       driver: { select: { id: true, displayName: true } },
@@ -34,7 +38,7 @@ const bookingSelect = {
 
 type BookingRow = Prisma.BookingGetPayload<{ select: typeof bookingSelect }>;
 
-function toResponse(row: BookingRow) {
+export function toBookingResponse(row: BookingRow) {
   const { payments, priceMinor, ...booking } = row;
   return {
     ...booking,
@@ -96,9 +100,17 @@ export async function createBooking(passengerId: string, tripId: string) {
       select: bookingSelect,
     });
     await markBooked(tx, tripId, passengerId);
+    await notifyBookingCreated(tx, {
+      tripId,
+      bookingId: booking.id,
+      driverId: booking.trip.driver.id,
+      passengerId,
+      originCityName: booking.trip.originCity.name,
+      destinationCityName: booking.trip.destinationCity.name,
+    });
     return booking;
   });
-  return toResponse(row);
+  return toBookingResponse(row);
 }
 
 export async function listMyBookings(passengerId: string) {
@@ -112,7 +124,7 @@ export async function listMyBookings(passengerId: string) {
     orderBy: { createdAt: 'desc' },
     select: bookingSelect,
   });
-  return rows.map(toResponse);
+  return rows.map(toBookingResponse);
 }
 
 export async function cancelBooking(passengerId: string, bookingId: string) {
@@ -124,7 +136,10 @@ export async function cancelBooking(passengerId: string, bookingId: string) {
     const now = new Date();
     await expireStaleReservations(tx, owned.tripId, now);
     // Read the status again: it may have changed before we got the lock.
-    const booking = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { status: true } });
+    const booking = await tx.booking.findUniqueOrThrow({
+      where: { id: bookingId },
+      select: { status: true, sponsorshipRequestId: true },
+    });
     if (booking.status !== 'PENDING_PAYMENT' && booking.status !== 'CONFIRMED') {
       throw new ApiError(409, 'BOOKING_NOT_CANCELLABLE', 'Bu rezervasyon iptal edilemez.');
     }
@@ -139,7 +154,16 @@ export async function cancelBooking(passengerId: string, bookingId: string) {
     });
     // The freed seat is offered to the first person on the waitlist (UC-07 A1).
     await refreshWaitlist(tx, trip, now);
+    await notifyBookingCancelled(tx, {
+      tripId: cancelled.trip.id,
+      bookingId: cancelled.id,
+      driverId: cancelled.trip.driver.id,
+      passengerId,
+      originCityName: cancelled.trip.originCity.name,
+      destinationCityName: cancelled.trip.destinationCity.name,
+      isFundedSeat: booking.sponsorshipRequestId !== null,
+    });
     return cancelled;
   });
-  return toResponse(row);
+  return toBookingResponse(row);
 }

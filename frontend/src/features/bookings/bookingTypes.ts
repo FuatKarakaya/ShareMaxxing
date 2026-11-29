@@ -9,9 +9,12 @@ export type Booking = {
   priceMinor: number
   paymentStatus: PaymentStatus | null
   reservationExpiresAt: string
+  passengerCompletedAt?: string | null
+  completedAt?: string | null
   trip: {
     id: string
     departureAt: string
+    driverCompletedAt?: string | null
     originCity: City
     destinationCity: City
     driver: { id: string; displayName: string }
