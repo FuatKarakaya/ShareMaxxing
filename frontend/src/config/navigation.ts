@@ -3,6 +3,7 @@ import { TripsPage } from '../features/trips/TripsPage'
 import { HousingPage } from '../features/housing/HousingPage'
 import { ForumPage } from '../features/forum/ForumPage'
 import { ProfilePage } from '../features/profiles/ProfilePage'
+import { FundingPage } from '../features/funding/FundingPage'
 
 /**
  * `symbol` is the short category label shown above the title on home cards (icons come from sectionIcons.ts).
@@ -20,6 +21,7 @@ export const sections: Section[] = [
   },
   {
     path: '/askida-bilet',
+    page: FundingPage,
     title: 'Askıda bilet',
     description: 'Bir öğrencinin yolculuğuna anonim olarak destek ol. Dayanışma yola çıksın.',
     symbol: 'Dayanışma',

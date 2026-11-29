@@ -11,6 +11,8 @@ import { ResourceState } from '../content/ContentControls'
 import { useAction, useResource } from '../content/hooks'
 import { contentRequest } from '../content/session'
 import { formatDateTime } from '../trips/format'
+import { FundingRequestAction, OpenRequestCard, OtherLiveRequestNote } from '../funding/FundingScreens'
+import { LIVE_STATUSES, type OwnFundingRequest } from '../funding/fundingTypes'
 
 // Waitlist screens (WBS-8.2), on top of the WBS-8.1 API (docs/Waitlist.md).
 
@@ -37,15 +39,22 @@ function LeaveAction({ tripId, onLeft }: { tripId: string; onLeft: () => void })
   </div>
 }
 
-// Booking and waitlist actions of a passenger on the trip detail page.
-export function SeatActions({ tripId, isFull }: { tripId: string; isFull: boolean }) {
+// Booking, waitlist and askıda bilet actions of a passenger on the trip detail page.
+export function SeatActions({ tripId, isFull, priceMinor }: { tripId: string; isFull: boolean; priceMinor: number }) {
   const list = useResource<{ entries: WaitlistEntry[] }>('/waitlist')
+  // Askıda bilet requests (WBS-12.2). If they cannot be loaded, the panel still offers booking.
+  const funding = useResource<{ requests: OwnFundingRequest[] }>('/funding-requests/mine')
   const join = useAction()
-  if (!list.data) return <div>
-    {list.loading && <SeatPanelSkeleton />}
+  if (!list.data || funding.loading) return <div>
+    {(list.loading || funding.loading) && <SeatPanelSkeleton />}
     <ResourceState {...list} loading={false} />
   </div>
   const entry = list.data.entries.find(item => item.trip.id === tripId)
+  const requests = funding.data?.requests ?? null
+  const liveRequest = requests?.find(item => LIVE_STATUSES.includes(item.status))
+
+  // While the request is live the student cannot book this trip (FUNDING_REQUEST_OPEN), so it comes first.
+  if (liveRequest?.trip.id === tripId) return <OpenRequestCard request={liveRequest} onCancelled={funding.reload} />
 
   if (entry?.status === 'OFFERED') {
     return <div className="space-y-3">
@@ -87,7 +96,15 @@ export function SeatActions({ tripId, isFull }: { tripId: string; isFull: boolea
       <LeaveAction tripId={tripId} onLeft={list.reload} />
     </div>
   }
-  if (!isFull) return <BookSeatAction tripId={tripId} />
+  if (!isFull) {
+    const funded = requests?.some(item => item.trip.id === tripId && item.status === 'FUNDED')
+    return <div className="space-y-3">
+      <BookSeatAction tripId={tripId} />
+      {requests && !funded && (liveRequest
+        ? <OtherLiveRequestNote />
+        : <FundingRequestAction tripId={tripId} priceMinor={priceMinor} onCreated={funding.reload} />)}
+    </div>
+  }
   return <div className="space-y-3">
     <div className="flex gap-3 rounded-2xl border border-warning-line bg-warning-soft p-4">
       <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-warning-400 text-warning-950"><Users className="size-[1.125rem]" strokeWidth={2.25} /></span>

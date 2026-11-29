@@ -109,3 +109,21 @@ thank-you response.
 - leaving out own requests and full trips
 - expiry
 - trip cancellation
+
+## Screens (WBS-12.2)
+
+Code: `frontend/src/features/funding/`. Tests: `frontend/tests/funding.test.tsx`.
+
+- **Trip page.** On a published trip with a free seat, a student who is not the
+  driver sees "Askıda bilet iste" under the booking button. One confirmation
+  step says the request is anonymous, holds no seat and expires at departure.
+  While the student's request on the trip is live, the panel shows its status
+  instead of the booking button, with "Talebi iptal et" for an OPEN request.
+  If the student's one live request is on another trip, a note links to it.
+  If `/mine` cannot be loaded, the panel still offers booking.
+- **`/askida-bilet` (Havuz).** The pool: each card shows only the amount and
+  the request day. The cards are built from these two fields, so an extra
+  field in a response never reaches the page.
+- **`/askida-bilet/taleplerim` (Taleplerim).** The student's own requests with
+  their trip and status. Only an OPEN request can be cancelled.
+- Paying for a request from the pool is WBS-13.2.
