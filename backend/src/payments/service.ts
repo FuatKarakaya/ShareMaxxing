@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { expireStaleReservations, lockTrip } from '../bookings/service';
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
+import { notifyAskidaBiletFunded, notifyPaymentHeld, notifyPaymentLateExpired } from '../notifications/events';
 import { recordLedgerEvent } from './ledger';
 import type { CheckoutResult, PaymentProvider } from './provider';
 
@@ -154,13 +155,51 @@ export async function handleCheckoutCallback(
     await recordLedgerEvent(tx, paymentId, 'HOLD', current.amountMinor);
 
     await expireStaleReservations(tx, payment.booking.tripId, now);
-    const booking = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { status: true } });
+    const booking = await tx.booking.findUniqueOrThrow({
+      where: { id: bookingId },
+      select: {
+        status: true,
+        passengerId: true,
+        sponsorshipRequestId: true,
+        trip: {
+          select: {
+            id: true,
+            driverId: true,
+            originCity: { select: { name: true } },
+            destinationCity: { select: { name: true } },
+          },
+        },
+      },
+    });
     if (booking.status !== 'PENDING_PAYMENT') {
       // Paid after the reservation expired or was cancelled: the seat is not confirmed.
       // The HELD payment is refunded by the refund step (WBS-11.1).
+      await notifyPaymentLateExpired(tx, {
+        paymentId,
+        bookingId,
+        passengerId: booking.passengerId,
+        originCityName: booking.trip.originCity.name,
+        destinationCityName: booking.trip.destinationCity.name,
+      });
       return { bookingId, status: 'expired' };
     }
     await tx.booking.update({ where: { id: bookingId }, data: { status: 'CONFIRMED' } });
+    await notifyPaymentHeld(tx, {
+      paymentId,
+      bookingId,
+      tripId: booking.trip.id,
+      passengerId: booking.passengerId,
+      driverId: booking.trip.driverId,
+      originCityName: booking.trip.originCity.name,
+      destinationCityName: booking.trip.destinationCity.name,
+      isFundedSeat: booking.sponsorshipRequestId !== null,
+    });
+    if (booking.sponsorshipRequestId !== null) {
+      await notifyAskidaBiletFunded(tx, {
+        passengerId: booking.passengerId,
+        donorId: current.payerId !== booking.passengerId ? current.payerId : null,
+      });
+    }
     return { bookingId, status: 'success' };
   });
 }
