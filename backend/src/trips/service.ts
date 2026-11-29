@@ -15,7 +15,7 @@ const SEAT_HOLDING_STATUSES: BookingStatus[] = ['PENDING_PAYMENT', 'CONFIRMED', 
 // Sponsorship requests considered live for trip freeze rules (databaseplan.md 3 & 4.3).
 const LIVE_SPONSORSHIP_STATUSES: SponsorshipStatus[] = ['OPEN', 'FUNDING', 'FUNDED'];
 
-const tripSelect = {
+export const tripSelect = {
   id: true,
   status: true,
   departureAt: true,
@@ -39,9 +39,9 @@ const tripSelect = {
   },
 } satisfies Prisma.TripSelect;
 
-type TripRow = Prisma.TripGetPayload<{ select: typeof tripSelect }>;
+export type TripRow = Prisma.TripGetPayload<{ select: typeof tripSelect }>;
 
-function toTripResponse(row: TripRow) {
+export function toTripResponse(row: TripRow) {
   const { _count, priceMinor, ...trip } = row;
   const occupiedSeats = _count.bookings;
   const freeSeats = Math.max(0, trip.seatCapacity - occupiedSeats);

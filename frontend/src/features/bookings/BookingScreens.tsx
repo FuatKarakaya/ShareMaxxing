@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowRight, Ban, CalendarClock, CreditCard, Hourglass, LockKeyhole, Search, ShieldCheck, Ticket, TriangleAlert } from 'lucide-react'
+import { ArrowRight, Ban, CalendarClock, CircleCheck, CreditCard, Hourglass, LockKeyhole, Search, ShieldCheck, Ticket, TriangleAlert } from 'lucide-react'
 import { Alert } from '../../components/ui/Alert'
 import { Avatar } from '../../components/ui/Avatar'
 import { Badge } from '../../components/ui/Badge'
@@ -144,6 +144,20 @@ function CancelBookingAction({ onCancel }: { onCancel: () => Promise<void> }) {
   )
 }
 
+function CompleteBookingAction({ onComplete }: { onComplete: () => Promise<void> }) {
+  const action = useAction()
+
+  return (
+    <div className="space-y-3">
+      <Button className="w-full" loading={action.busy} onClick={() => { void action.run(onComplete) }}>
+        {!action.busy && <CircleCheck aria-hidden="true" />}
+        Yolculuk tamamlandı
+      </Button>
+      {action.error && <Alert variant="error" title="Yolculuk tamamlanamadı">{action.error}</Alert>}
+    </div>
+  )
+}
+
 function JustBookedBanner() {
   return (
     <div role="status" aria-atomic="true" className="relative isolate overflow-hidden rounded-card bg-brand-hero p-5 text-white shadow-elev-2 motion-safe:animate-fade-up sm:p-6">
@@ -167,10 +181,23 @@ function JustBookedBanner() {
   )
 }
 
-function BookingTicket({ booking, index, onCancel }: { booking: Booking; index: number; onCancel: () => Promise<void> }) {
+function BookingTicket({
+  booking,
+  index,
+  onCancel,
+  onComplete,
+}: {
+  booking: Booking
+  index: number
+  onCancel: () => Promise<void>
+  onComplete: () => Promise<void>
+}) {
   const { trip } = booking
+  const hasDeparted = new Date(trip.departureAt).getTime() <= Date.now()
   const pending = booking.status === 'PENDING_PAYMENT'
-  const cancellable = pending || booking.status === 'CONFIRMED'
+  const cancellable = pending || (booking.status === 'CONFIRMED' && !hasDeparted)
+  const awaitingCompletion = booking.status === 'CONFIRMED' && hasDeparted
+  const completed = booking.status === 'COMPLETED'
   const inactive = booking.status === 'CANCELLED' || booking.status === 'EXPIRED'
   const secured = booking.paymentStatus === 'HELD' || booking.paymentStatus === 'RELEASED'
   const PaymentIcon = secured ? ShieldCheck : CreditCard
@@ -215,6 +242,27 @@ function BookingTicket({ booking, index, onCancel }: { booking: Booking; index: 
           </p>
         )}
 
+        {awaitingCompletion && !booking.passengerCompletedAt && trip.driverCompletedAt && (
+          <p className="mt-3 flex items-start gap-2 rounded-control bg-brand-soft px-3 py-2.5 text-sm text-brand-fg ring-1 ring-inset ring-brand-line">
+            <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-solid" />
+            <span>Sürücü yolculuğu tamamladı. Onayladığınızda yolculuk tamamlanır.</span>
+          </p>
+        )}
+
+        {awaitingCompletion && booking.passengerCompletedAt && (
+          <p className="mt-3 flex items-start gap-2 rounded-control bg-info-soft px-3 py-2.5 text-sm text-info-fg ring-1 ring-inset ring-info-line">
+            <Hourglass aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-info-solid" />
+            <span>Yolculuk bitiş onayınız alındı. Sürücü onayı bekleniyor (kalkıştan 48 saat sonra otomatik tamamlanır).</span>
+          </p>
+        )}
+
+        {completed && (
+          <p className="mt-3 flex items-start gap-2 rounded-control bg-success-soft px-3 py-2.5 text-sm font-medium text-success-fg ring-1 ring-inset ring-success-line">
+            <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success-solid" />
+            <span>{booking.completedAt ? `Yolculuk tamamlandı (${formatDateTime(booking.completedAt)}).` : 'Yolculuk tamamlandı.'}</span>
+          </p>
+        )}
+
         <BookingStepper status={booking.status} paymentStatus={booking.paymentStatus} className="mt-6" />
       </div>
 
@@ -239,6 +287,11 @@ function BookingTicket({ booking, index, onCancel }: { booking: Booking; index: 
           <div className="mt-auto space-y-3">
             {pending && <PayBookingAction bookingId={booking.id} />}
             <CancelBookingAction onCancel={onCancel} />
+          </div>
+        )}
+        {awaitingCompletion && !booking.passengerCompletedAt && (
+          <div className="mt-auto space-y-3">
+            <CompleteBookingAction onComplete={onComplete} />
           </div>
         )}
       </div>
@@ -286,6 +339,10 @@ export function MyBookingsList() {
                 index={index}
                 onCancel={async () => {
                   await contentRequest(`/bookings/${booking.id}/cancel`, { method: 'POST' })
+                  list.reload()
+                }}
+                onComplete={async () => {
+                  await contentRequest(`/bookings/${booking.id}/complete`, { method: 'POST' })
                   list.reload()
                 }}
               />

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../auth/middleware';
+import { confirmPassengerCompletion } from '../completion/service';
 import { ApiError } from '../lib/errors';
 import { cancelBooking, createBooking, listMyBookings } from './service';
 
@@ -40,6 +41,15 @@ export function createBookingRouter(): Router {
   router.post('/:bookingId/cancel', async (req, res, next) => {
     try {
       const booking = await cancelBooking(res.locals.user.id, uuid(req.params.bookingId, 'bookingId'));
+      res.json({ booking });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/:bookingId/complete', async (req, res, next) => {
+    try {
+      const booking = await confirmPassengerCompletion(res.locals.user.id, uuid(req.params.bookingId, 'bookingId'));
       res.json({ booking });
     } catch (error) {
       next(error);

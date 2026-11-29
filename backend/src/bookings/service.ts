@@ -10,11 +10,13 @@ const RESERVATION_MINUTES = 15;
 // These bookings occupy a seat. Same list as the trip_availability view.
 const SEAT_HOLDING: BookingStatus[] = ['PENDING_PAYMENT', 'CONFIRMED', 'COMPLETED'];
 
-const bookingSelect = {
+export const bookingSelect = {
   id: true,
   status: true,
   priceMinor: true,
   reservationExpiresAt: true,
+  passengerCompletedAt: true,
+  completedAt: true,
   cancelledAt: true,
   createdAt: true,
   trip: {
@@ -22,6 +24,7 @@ const bookingSelect = {
       id: true,
       departureAt: true,
       status: true,
+      driverCompletedAt: true,
       originCity: { select: { code: true, name: true } },
       destinationCity: { select: { code: true, name: true } },
       driver: { select: { id: true, displayName: true } },
@@ -35,7 +38,7 @@ const bookingSelect = {
 
 type BookingRow = Prisma.BookingGetPayload<{ select: typeof bookingSelect }>;
 
-function toResponse(row: BookingRow) {
+export function toBookingResponse(row: BookingRow) {
   const { payments, priceMinor, ...booking } = row;
   return {
     ...booking,
@@ -107,7 +110,7 @@ export async function createBooking(passengerId: string, tripId: string) {
     });
     return booking;
   });
-  return toResponse(row);
+  return toBookingResponse(row);
 }
 
 export async function listMyBookings(passengerId: string) {
@@ -121,7 +124,7 @@ export async function listMyBookings(passengerId: string) {
     orderBy: { createdAt: 'desc' },
     select: bookingSelect,
   });
-  return rows.map(toResponse);
+  return rows.map(toBookingResponse);
 }
 
 export async function cancelBooking(passengerId: string, bookingId: string) {
@@ -162,5 +165,5 @@ export async function cancelBooking(passengerId: string, bookingId: string) {
     });
     return cancelled;
   });
-  return toResponse(row);
+  return toBookingResponse(row);
 }
