@@ -20,6 +20,7 @@ beforeAll(() => {
 afterAll(async () => {
   try {
     const users = { email: { startsWith: prefix } };
+    await prisma.notification.deleteMany({ where: { recipient: users } });
     await prisma.booking.deleteMany({ where: { trip: { driver: users } } });
     await prisma.trip.deleteMany({ where: { driver: users } });
     await prisma.user.deleteMany({ where: users });

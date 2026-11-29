@@ -2,70 +2,274 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --font-sans: "Segoe UI", Arial, sans-serif;
-  --color-brand: #174d49;
-  --color-brand-dark: #103b38;
-  --color-mint: #c9f3b5;
-  --color-ink: #172e35;
-  --color-muted: #52656c;
-  --color-surface: #f5f7f6;
-  --color-line: #dde5e2;
-}
-
+/*
+ * Semantic color tokens are space-separated RGB channels so Tailwind opacity
+ * modifiers work (bg-card/80, ring-ring/20). Dark mode: <html class="dark">.
+ */
 @layer base {
+  :root {
+    color-scheme: light;
+
+    --c-surface: 245 247 246;
+    --c-card: 255 255 255;
+    --c-subtle: 236 241 239;
+    --c-line: 221 229 226;
+    --c-line-strong: 125 144 142;
+    --c-ink: 23 46 53;
+    --c-muted: 82 101 108;
+    --c-primary: 23 77 73;
+    --c-primary-hover: 16 59 56;
+    --c-on-primary: 255 255 255;
+    --c-accent: 28 94 86;
+    --c-ring: 33 116 105;
+
+    --c-brand-soft: 238 248 246;
+    --c-brand-fg: 23 77 73;
+    --c-brand-line: 173 220 211;
+    --c-brand-solid: 33 116 105;
+    --c-success-soft: 236 251 242;
+    --c-success-fg: 11 110 64;
+    --c-success-line: 166 234 195;
+    --c-success-solid: 15 138 79;
+    --c-warning-soft: 255 248 235;
+    --c-warning-fg: 138 75 5;
+    --c-warning-line: 253 220 138;
+    --c-warning-solid: 184 111 4;
+    --c-danger-soft: 254 243 242;
+    --c-danger-fg: 168 35 31;
+    --c-danger-line: 254 205 202;
+    --c-danger-solid: 201 48 44;
+    --c-info-soft: 239 246 255;
+    --c-info-fg: 31 79 148;
+    --c-info-line: 189 216 253;
+    --c-info-solid: 42 99 184;
+
+    --font-sans: theme('fontFamily.sans');
+
+    /* Legacy aliases (v1) — kept so existing var() references keep working */
+    --color-brand: #174d49;
+    --color-brand-dark: #103b38;
+    --color-mint: #c9f3b5;
+    --color-ink: rgb(var(--c-ink));
+    --color-muted: rgb(var(--c-muted));
+    --color-surface: rgb(var(--c-surface));
+    --color-line: rgb(var(--c-line));
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    --c-surface: 9 24 26;
+    --c-card: 16 34 37;
+    --c-subtle: 24 46 49;
+    --c-line: 36 60 63;
+    --c-line-strong: 88 115 117;
+    --c-ink: 230 240 237;
+    --c-muted: 154 176 176;
+    --c-primary: 201 243 181;
+    --c-primary-hover: 168 231 141;
+    --c-on-primary: 8 35 33;
+    --c-accent: 168 231 141;
+    --c-ring: 132 212 101;
+
+    --c-brand-soft: 19 58 55;
+    --c-brand-fg: 159 224 209;
+    --c-brand-line: 31 86 80;
+    --c-brand-solid: 78 195 173;
+    --c-success-soft: 15 46 32;
+    --c-success-fg: 142 227 176;
+    --c-success-line: 29 80 56;
+    --c-success-solid: 63 202 127;
+    --c-warning-soft: 51 36 11;
+    --c-warning-fg: 248 207 126;
+    --c-warning-line: 92 65 19;
+    --c-warning-solid: 240 169 42;
+    --c-danger-soft: 58 21 20;
+    --c-danger-fg: 253 176 170;
+    --c-danger-line: 106 37 34;
+    --c-danger-solid: 240 106 95;
+    --c-info-soft: 18 37 63;
+    --c-info-fg: 169 201 251;
+    --c-info-line: 36 66 107;
+    --c-info-solid: 95 151 236;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* Anchors and focused elements clear the sticky header */
+    scroll-padding-top: 5rem;
+  }
+
   body {
     margin: 0;
     min-width: 360px;
-    background: var(--color-surface);
-    color: var(--color-ink);
+    background-color: rgb(var(--c-surface));
+    color: rgb(var(--c-ink));
     font-family: var(--font-sans);
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
     overflow-wrap: break-word;
   }
 
-  button, a, input, select, textarea {
+  h1, h2, h3, h4 {
+    font-family: theme('fontFamily.display');
+    text-wrap: balance;
+  }
+
+  p, li, dd, figcaption {
+    text-wrap: pretty;
+  }
+
+  button, a, input, select, textarea, summary {
     -webkit-tap-highlight-color: transparent;
   }
 
   :focus-visible {
-    outline: 3px solid #16756b;
-    outline-offset: 4px;
+    outline: 3px solid rgb(var(--c-ring));
+    outline-offset: 2px;
   }
 
-  button:not(:disabled), select:not(:disabled) {
+  button:not(:disabled), select:not(:disabled), summary {
     cursor: pointer;
   }
 
   ::selection {
-    background: var(--color-mint);
-    color: var(--color-ink);
+    background-color: #c9f3b5;
+    color: #103b38;
   }
 }
 
 @layer components {
   .skip-link {
     position: fixed;
-    z-index: 50;
-    top: 1rem;
-    left: 1rem;
+    z-index: 60;
+    top: 0.75rem;
+    left: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
     transform: translateY(-200%);
     border-radius: 0.75rem;
-    background: white;
-    padding: 0.75rem 1rem;
-    color: var(--color-brand);
+    background-color: rgb(var(--c-primary));
+    padding: 0.625rem 1rem;
+    color: rgb(var(--c-on-primary));
+    font-size: 0.875rem;
     font-weight: 600;
+    box-shadow: theme('boxShadow.elev-3');
+    transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .skip-link:focus {
     transform: translateY(0);
+  }
+
+  /* Shimmer placeholder — use <Skeleton />. Animates a pseudo-element with transform only. */
+  .skeleton {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background-color: rgb(var(--c-subtle));
+  }
+
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+    @apply animate-shimmer;
+  }
+
+  .dark .skeleton::after {
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.06), transparent);
+  }
+
+  /* PageLayout decoration: two soft glows + a fading hairline grid. Static gradients, no filters. */
+  .page-backdrop {
+    background-image:
+      radial-gradient(40rem 18rem at 88% -12%, rgb(201 243 181 / 0.55), transparent 70%),
+      radial-gradient(34rem 16rem at 0% -20%, rgb(var(--c-brand-line) / 0.5), transparent 70%);
+  }
+
+  .dark .page-backdrop {
+    background-image:
+      radial-gradient(40rem 18rem at 88% -12%, rgb(201 243 181 / 0.08), transparent 70%),
+      radial-gradient(34rem 16rem at 0% -20%, rgb(var(--c-brand-line) / 0.6), transparent 70%);
+  }
+
+  .page-grid {
+    background-image:
+      linear-gradient(rgb(var(--c-line) / 0.7) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--c-line) / 0.7) 1px, transparent 1px);
+    background-size: 2.5rem 2.5rem;
+    background-position: center top;
+    -webkit-mask-image: radial-gradient(ellipse 70% 100% at 50% 0%, #000 25%, transparent 75%);
+    mask-image: radial-gradient(ellipse 70% 100% at 50% 0%, #000 25%, transparent 75%);
+  }
+}
+
+@layer components {
+  /* Housing listing covers (HousingVisuals). Static gradients only. */
+  .cover-rooms {
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.14) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.14) 1px, transparent 1px);
+    background-size: 1.75rem 1.75rem;
+    -webkit-mask-image: linear-gradient(120deg, transparent 20%, #000 85%);
+    mask-image: linear-gradient(120deg, transparent 20%, #000 85%);
+  }
+
+  .cover-seek {
+    background-image: radial-gradient(rgb(255 255 255 / 0.28) 1.25px, transparent 1.75px);
+    background-size: 1.125rem 1.125rem;
+    -webkit-mask-image: radial-gradient(circle at 85% 95%, #000, transparent 75%);
+    mask-image: radial-gradient(circle at 85% 95%, #000, transparent 75%);
+  }
+
+  .cover-gloss {
+    background-image:
+      radial-gradient(80% 90% at 0% 0%, rgb(255 255 255 / 0.22), transparent 60%),
+      linear-gradient(to top, rgb(8 35 33 / 0.35), transparent 55%);
+  }
+}
+
+@layer components {
+  /* Forum AI search (AiSearchBox). The hero is a .dark island; muted text is lifted for AA on #082321. */
+  .ai-hero {
+    --c-muted: 184 204 201;
+    background-color: #082321;
+    background-image:
+      radial-gradient(55% 90% at 100% 0%, rgb(47 138 124 / 0.42), transparent 70%),
+      radial-gradient(45% 70% at 0% 100%, rgb(201 243 181 / 0.1), transparent 70%);
+  }
+
+  /* Conic highlight that orbits behind the 1.5px frame gap. Rotated with transform only (animate-spin-slow). */
+  .ai-orbit {
+    position: absolute;
+    inset: -100%;
+    z-index: -1;
+    background-image: conic-gradient(from 0deg, transparent 0deg 40deg, rgb(201 243 181 / 0.95) 90deg, rgb(79 166 151 / 0.85) 130deg, transparent 180deg 220deg, rgb(126 196 184 / 0.7) 280deg, transparent 330deg);
+  }
+
+  /* Soft fade on clamped excerpts. */
+  .excerpt-fade {
+    -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+    mask-image: linear-gradient(to bottom, #000 55%, transparent);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .skeleton::after {
+    display: none;
   }
 }

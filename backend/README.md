@@ -1,34 +1,62 @@
-# ShareMaxxing backend
+# ShareMaxxing Backend
 
-## Prisma quick start
+## Prerequisites
 
-Prerequisites: Node.js, npm, Docker, and Docker Compose.
+- Node.js 22.12+ and npm
+- Docker & Docker Compose (or local PostgreSQL 14+)
 
-```bash
+## Local Quick Start
+
+### macOS / Linux
+
+```sh
 npm install
 cp .env.example .env
-sudo docker compose up -d
-npm run db:generate
-npm run db:migrate
+docker compose up -d
+npm run db:setup
 ```
 
-`db:migrate` applies the committed migrations and their lookup data to the local PostgreSQL database. Do not use `prisma db push`; this project has raw-SQL constraints, indexes, triggers, and views that migrations maintain.
+### Windows PowerShell
 
-Useful commands:
-
-```bash
-npm run db:deploy       # apply committed migrations (deployment/CI)
-npm run db:reset        # recreate the local database, then run the normal seed
-npm run db:seed         # add the small demo seed
-npm run db:seed:mock    # add the larger deterministic mock dataset
+```powershell
+npm.cmd ci
+Copy-Item .env.example .env
+docker compose up -d
+npm.cmd run db:setup
 ```
 
-## Mock seed
+Set `DATABASE_URL` and `JWT_SECRET` (at least 32 characters) in `backend/.env`. When using the bundled `docker-compose.yml` database:
 
-`prisma/seed-mock.ts` is the mock-data generator. After migrations have run, generate its data with:
+```env
+DATABASE_URL="postgresql://sharemaxxing:sharemaxxing@localhost:5432/sharemaxxing?schema=public"
+JWT_SECRET="replace-with-a-random-secret-of-at-least-32-characters"
+```
 
-```bash
+`db:setup` generates the Prisma client and runs committed migrations (including raw-SQL constraints, indexes, triggers, views, and lookup data). Do not use `prisma db push`.
+
+## Useful Commands
+
+```sh
+npm run dev            # start Express + TypeScript watch server
+npm run build:code     # generate Prisma client and compile TypeScript
+npm run db:setup       # generate Prisma client and apply committed migrations
+npm run db:migrate     # create or apply migrations during schema development
+npm run db:reset       # wipe local DB, re-apply migrations, and run base seed
+npm run db:test:setup  # prepare the *_test database with committed migrations
+npm run db:test:reset  # reset the *_test database
+npm run db:seed        # add the minimal seed dataset (requires SEED_PASSWORD)
+npm run db:seed:mock   # add deterministic mock dataset (mock01..mock10@itu.edu.tr)
+npm run ledger:check   # check payment balances against append-only ledger
+npm run forum:index    # backfill forum embeddings for optional AI search
+npm test               # compile and run Jest integration & unit test suites
+```
+
+## Mock Seed
+
+`prisma/seed-mock.ts` populates deterministic development rows (including `mock01@itu.edu.tr` through `mock10@itu.edu.tr`). After migrations have run, populate or re-run it safely with:
+
+```sh
 npm run db:seed:mock
 ```
 
-It creates deterministic development rows (including `mock01@itu.edu.tr` through `mock10@itu.edu.tr`) and can be safely re-run. It refuses to run when `NODE_ENV=production`.
+It skips existing UUIDs and refuses to run when `NODE_ENV=production`.

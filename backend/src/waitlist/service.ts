@@ -1,6 +1,7 @@
 import { Prisma, type BookingStatus, type Trip } from '@prisma/client';
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
+import { createNotification } from '../notifications/service';
 
 // Optional waitlist of a full trip (WBS-8.1), see docs/Waitlist.md.
 // Every function that changes the list runs inside a transaction that holds
@@ -47,17 +48,16 @@ export async function refreshWaitlist(tx: Tx, trip: Trip, now: Date): Promise<vo
   const deadline = new Date(Math.min(now.getTime() + OFFER_HOURS * 3_600_000, trip.departureAt.getTime()));
   for (const entry of next) {
     await tx.waitlistEntry.update({ where: { id: entry.id }, data: { status: 'OFFERED', offerExpiresAt: deadline } });
-    await tx.notification.create({
-      data: {
+    await createNotification(
+      {
         recipientId: entry.userId,
         kind: 'BOOKING',
-        payload: {
-          text: 'Bekleme listesinde olduğunuz yolculukta sizin için bir koltuk ayrıldı. Süre dolmadan rezervasyon yapın.',
-          link: `/yolculuklar/${trip.id}`,
-          offerExpiresAt: deadline.toISOString(),
-        },
+        text: 'Bekleme listesinde olduğunuz yolculukta sizin için bir koltuk ayrıldı. Süre dolmadan rezervasyon yapın.',
+        link: `/yolculuklar/${trip.id}`,
+        metadata: { offerExpiresAt: deadline.toISOString() },
       },
-    });
+      tx,
+    );
   }
 }
 
