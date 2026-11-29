@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff, Lock, MessagesSquare, ShieldCheck, Users } from 'lucide-react'
 import { LogoMark } from '../../components/layout/Logo'
 import { Alert } from '../../components/ui/Alert'
@@ -66,6 +67,11 @@ export function StudentSignIn() {
           <Button type="submit" size="lg" className="w-full" loading={busy}>Giriş yap</Button>
           {error && <Alert variant="error" title="Giriş yapılamadı">{error}</Alert>}
         </Form>
+        <p className="text-sm text-muted">
+          Hesabın yok mu? <Link className="font-semibold text-accent underline underline-offset-2" to="/kayit">Kayıt ol</Link>
+          {' · '}
+          Kodun var mı? <Link className="font-semibold text-accent underline underline-offset-2" to="/dogrula">Hesabını doğrula</Link>
+        </p>
         <p className="flex gap-2 text-sm text-muted">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           Bu oturum yalnızca açık sayfada tutulur; sayfayı yenilerseniz tekrar giriş gerekir.

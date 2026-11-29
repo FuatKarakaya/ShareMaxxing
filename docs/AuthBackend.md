@@ -5,8 +5,8 @@ login, one-hour JWT access tokens, and authentication middleware that reads the
 current user status from PostgreSQL on every protected request.
 
 Sign-up sends an email verification code through Nodemailer. New accounts stay
-unverified until a valid code is submitted. Registration and verification pages
-are tracked in WBS-1.3.
+unverified until a valid code is submitted. The registration and verification
+pages (WBS-1.3) are described in [AuthPages.md](AuthPages.md).
 
 ## Local setup
 

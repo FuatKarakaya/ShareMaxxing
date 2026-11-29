@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import { sections } from '../../config/navigation'
+import { sections, standalonePages } from '../../config/navigation'
 import { Footer } from './Footer'
 import { Navigation } from './Navigation'
 
@@ -10,7 +10,7 @@ export function AppLayout() {
   const previousPath = useRef(pathname)
 
   useEffect(() => {
-    const title = pathname === '/' ? 'Ana sayfa' : sections.find((section) => section.path === pathname || pathname.startsWith(`${section.path}/`))?.title ?? 'Sayfa bulunamadı'
+    const title = pathname === '/' ? 'Ana sayfa' : sections.find((section) => section.path === pathname || pathname.startsWith(`${section.path}/`))?.title ?? standalonePages.find((page) => page.path === pathname)?.title ?? 'Sayfa bulunamadı'
     document.title = `${title} | İTÜ ShareMaxxing`
     if (previousPath.current !== pathname) {
       mainRef.current?.focus()
