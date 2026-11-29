@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../auth/middleware';
 import { confirmDriverCompletion } from '../completion/service';
+import type { PaymentProvider } from '../payments/provider';
 import {
   cancelTrip,
   createTrip,
@@ -28,7 +29,7 @@ export function createCitiesRouter(): Router {
   return router;
 }
 
-export function createTripRouter(): Router {
+export function createTripRouter(getPaymentProvider: () => PaymentProvider): Router {
   const router = Router();
   router.use(authenticate);
 
@@ -82,7 +83,7 @@ export function createTripRouter(): Router {
 
   router.post('/:tripId/cancel', async (req, res, next) => {
     try {
-      const trip = await cancelTrip(res.locals.user.id, parseUuid(req.params.tripId, 'tripId'));
+      const trip = await cancelTrip(getPaymentProvider, res.locals.user.id, parseUuid(req.params.tripId, 'tripId'));
       res.json({ trip });
     } catch (error) {
       next(error);

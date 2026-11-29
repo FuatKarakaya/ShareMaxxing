@@ -2,6 +2,8 @@ import { Prisma, type BookingStatus, type SponsorshipStatus } from '@prisma/clie
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
 import { notifyTripCancelled } from '../notifications/events';
+import type { PaymentProvider } from '../payments/provider';
+import { refundOwedPayment } from '../payments/refunds';
 import {
   validateCreateTrip,
   validateRouteCities,
@@ -189,8 +191,11 @@ export async function updateTrip(driverId: string, tripId: string, rawBody: unkn
   return toTripResponse(row);
 }
 
-export async function cancelTrip(driverId: string, tripId: string) {
-  const row = await prisma.$transaction(async tx => {
+// Cancels the driver's trip and every active booking on it. The trip is always cancelled;
+// the held payments are refunded after commit (WBS-11.1). A refund that fails stays HELD
+// on its CANCELLED booking, and the refund sweep retries it every minute.
+export async function cancelTrip(getProvider: () => PaymentProvider, driverId: string, tripId: string) {
+  const { row, heldPaymentIds } = await prisma.$transaction(async tx => {
     const trip = await lockTrip(tx, tripId);
     if (trip.driverId !== driverId) {
       throw new ApiError(403, 'FORBIDDEN', 'Bu yolculuğu yalnızca sürücüsü iptal edebilir.');
@@ -210,8 +215,12 @@ export async function cancelTrip(driverId: string, tripId: string) {
       select: { passengerId: true },
     });
 
+    const heldPayments = await tx.payment.findMany({
+      where: { status: 'HELD', booking: { tripId, status: 'CONFIRMED' } },
+      select: { id: true },
+    });
+
     // Cancel all active passenger bookings and open/funding askıda bilet requests on this trip (FR-09).
-    // TODO(WBS-11.1): trigger refunds for CONFIRMED bookings with HELD payments.
     await tx.booking.updateMany({
       where: { tripId, status: { in: ['PENDING_PAYMENT', 'CONFIRMED'] } },
       data: { status: 'CANCELLED', cancelledAt: now },
@@ -235,8 +244,24 @@ export async function cancelTrip(driverId: string, tripId: string) {
       destinationCityName: cancelled.destinationCity.name,
     });
 
-    return cancelled;
+    return { row: cancelled, heldPaymentIds: heldPayments.map(payment => payment.id) };
   });
+
+  if (heldPaymentIds.length) {
+    let provider: PaymentProvider | null = null;
+    try {
+      provider = getProvider();
+    } catch (error) {
+      console.error('Payment provider is not configured; refunds are left for the retry sweep:', error instanceof Error ? error.message : error);
+    }
+    for (const paymentId of heldPaymentIds) {
+      if (!provider) break;
+      // Never fail the cancelled trip because of one refund: the sweep retries it.
+      await refundOwedPayment(provider, paymentId).catch(error => {
+        console.error('Trip cancellation refund crashed.', { paymentId, error: error instanceof Error ? error.name : error });
+      });
+    }
+  }
 
   return toTripResponse(row);
 }

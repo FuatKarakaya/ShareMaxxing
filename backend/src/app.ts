@@ -32,10 +32,10 @@ export function createApp(sendVerificationCode?: SendVerificationCode, paymentPr
   app.use('/api/profiles', profilesRouter);
   app.use('/api/forum', createForumRouter());
   app.use('/api/auth', createAuthRouter(sendVerificationCode));
-  app.use('/api/bookings', createBookingRouter());
+  app.use('/api/bookings', createBookingRouter(getPaymentProvider));
   app.use('/api/payments', createPaymentRouter(getPaymentProvider));
   app.use('/api/cities', createCitiesRouter());
-  app.use('/api/trips', createTripRouter());
+  app.use('/api/trips', createTripRouter(getPaymentProvider));
   app.use('/api/housing', createHousingRouter());
   app.use('/api/waitlist', createWaitlistRouter());
   app.use('/api/notifications', createNotificationRouter());

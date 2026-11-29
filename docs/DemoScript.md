@@ -42,9 +42,10 @@ Time limit: about 15 minutes. Each block names who presents it.
 
 1. As Mert, post a trip İstanbul → İzmir: show that a trip where neither city
    is İstanbul is refused.
-2. Cancel a trip with a booking; the passenger's booking is cancelled and the
-   refund is in the ledger. *(refund and notification not built yet, WBS-11.1,
-   WBS-22.2)*
+2. Cancel a trip with a booking; the passenger's booking is cancelled, the
+   refund is in the ledger and the passenger gets a refund notification. Use a
+   booking paid during the demo (step 1.5): the seeded payments have fake IDs
+   that the iyzico sandbox cannot refund.
 3. On the trip that already took place, Mert and the passenger mark the ride
    as ended; the payment is released and both rate each other. *(not built
    yet, WBS-9.x, WBS-10.2, WBS-16.x)*

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../auth/middleware';
 import { confirmPassengerCompletion } from '../completion/service';
 import { ApiError } from '../lib/errors';
+import type { PaymentProvider } from '../payments/provider';
 import { cancelBooking, createBooking, listMyBookings } from './service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,7 +14,7 @@ function uuid(value: unknown, field: string): string {
   return value.toLowerCase();
 }
 
-export function createBookingRouter(): Router {
+export function createBookingRouter(getPaymentProvider: () => PaymentProvider): Router {
   const router = Router();
   router.use(authenticate);
 
@@ -40,7 +41,7 @@ export function createBookingRouter(): Router {
 
   router.post('/:bookingId/cancel', async (req, res, next) => {
     try {
-      const booking = await cancelBooking(res.locals.user.id, uuid(req.params.bookingId, 'bookingId'));
+      const booking = await cancelBooking(getPaymentProvider, res.locals.user.id, uuid(req.params.bookingId, 'bookingId'));
       res.json({ booking });
     } catch (error) {
       next(error);

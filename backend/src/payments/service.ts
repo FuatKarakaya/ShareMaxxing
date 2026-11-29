@@ -1,21 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import type { Prisma } from '@prisma/client';
 import { expireStaleReservations, lockTrip } from '../bookings/service';
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
 import { notifyAskidaBiletFunded, notifyPaymentHeld, notifyPaymentLateExpired } from '../notifications/events';
 import { recordLedgerEvent } from './ledger';
 import type { CheckoutResult, PaymentProvider } from './provider';
+import { lockPayment } from './refunds';
 
 // Pay and hold (WBS-10.1) with iyzico's hosted Checkout Form.
 // Lock order everywhere: trip row first (same rule as bookings), then the payment row.
-
-type Tx = Prisma.TransactionClient;
-
-async function lockPayment(tx: Tx, paymentId: string) {
-  await tx.$queryRaw`SELECT id FROM payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
-  return tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
-}
 
 // Starts (or restarts) the payment of the caller's own PENDING_PAYMENT booking and
 // returns the iyzico page the browser should be sent to.
@@ -173,7 +166,8 @@ export async function handleCheckoutCallback(
     });
     if (booking.status !== 'PENDING_PAYMENT') {
       // Paid after the reservation expired or was cancelled: the seat is not confirmed.
-      // The HELD payment is refunded by the refund step (WBS-11.1).
+      // The HELD payment is now owed back: the callback route refunds it after this
+      // commit, and the refund sweep retries it if that fails (WBS-11.1).
       await notifyPaymentLateExpired(tx, {
         paymentId,
         bookingId,

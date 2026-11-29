@@ -74,7 +74,20 @@ describe('fake payment provider', () => {
     const first = await provider.refund(paid.providerTransactionId, 25_000n);
     expect(first.ok).toBe(true);
     expect(await provider.refund(paid.providerTransactionId, 25_000n)).toEqual(first);
-    expect(await provider.refund('missing', 1n)).toMatchObject({ ok: false, failureCode: 'UNKNOWN_TRANSACTION' });
+  });
+
+  test('an unknown transaction (seeded, or from before a restart) is refunded', async () => {
+    const first = await provider.refund('demo-item-01', 40_000n);
+    expect(first.ok).toBe(true);
+    expect(await provider.refund('demo-item-01', 40_000n)).toEqual(first);
+    expect(await provider.refund('demo-item-01', 1n)).toMatchObject({ ok: false, failureCode: 'INVALID_AMOUNT' });
+  });
+
+  test('refund failures can be simulated', async () => {
+    provider.failRefund({ ok: false, failureCode: 'Y', message: 'Hata', uncertain: false });
+    expect(await provider.refund('any', 1n)).toMatchObject({ ok: false, failureCode: 'Y' });
+    provider.failRefund(null);
+    expect((await provider.refund('any', 1n)).ok).toBe(true);
   });
 });
 
