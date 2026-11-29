@@ -1,7 +1,7 @@
 import { Prisma, type BookingStatus, type SponsorshipStatus } from '@prisma/client';
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
-import { notifyTripCancelled } from '../notifications/events';
+import { notifyFundingRequestsCancelled, notifyTripCancelled } from '../notifications/events';
 import type { PaymentProvider } from '../payments/provider';
 import { refundOwedPayment } from '../payments/refunds';
 import {
@@ -220,6 +220,11 @@ export async function cancelTrip(getProvider: () => PaymentProvider, driverId: s
       select: { id: true },
     });
 
+    const closedRequests = await tx.sponsorshipRequest.findMany({
+      where: { tripId, status: { in: ['OPEN', 'FUNDING'] } },
+      select: { recipientId: true },
+    });
+
     // Cancel all active passenger bookings and open/funding askıda bilet requests on this trip (FR-09).
     await tx.booking.updateMany({
       where: { tripId, status: { in: ['PENDING_PAYMENT', 'CONFIRMED'] } },
@@ -240,6 +245,12 @@ export async function cancelTrip(getProvider: () => PaymentProvider, driverId: s
       tripId,
       driverId,
       passengerIds: affectedBookings.map(item => item.passengerId),
+      originCityName: cancelled.originCity.name,
+      destinationCityName: cancelled.destinationCity.name,
+    });
+    await notifyFundingRequestsCancelled(tx, {
+      tripId,
+      recipientIds: closedRequests.map(item => item.recipientId),
       originCityName: cancelled.originCity.name,
       destinationCityName: cancelled.destinationCity.name,
     });

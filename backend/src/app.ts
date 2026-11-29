@@ -4,6 +4,7 @@ import type { SendVerificationCode } from './auth/verification-mail';
 import { createAuthRouter } from './auth/router';
 import { createBookingRouter } from './bookings/router';
 import { createForumRouter } from './forum/router';
+import { createFundingRouter } from './funding/router';
 import { createPaymentProvider, type PaymentProvider } from './payments';
 import { createPaymentRouter } from './payments/router';
 import { createReportRouter } from './reports/router';
@@ -38,6 +39,7 @@ export function createApp(sendVerificationCode?: SendVerificationCode, paymentPr
   app.use('/api/trips', createTripRouter(getPaymentProvider));
   app.use('/api/housing', createHousingRouter());
   app.use('/api/waitlist', createWaitlistRouter());
+  app.use('/api/funding-requests', createFundingRouter());
   app.use('/api/notifications', createNotificationRouter());
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Adres bulunamadı.' } });

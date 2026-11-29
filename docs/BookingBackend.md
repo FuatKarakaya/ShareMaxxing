@@ -69,6 +69,7 @@ the booking is made. `paymentStatus` is the status of the booking's payment, or
 | 409 | `OWN_TRIP` | The caller is the driver of the trip |
 | 409 | `ALREADY_BOOKED` | The caller already has a live booking on this trip |
 | 409 | `TRIP_FULL` | No free seat |
+| 409 | `FUNDING_REQUEST_OPEN` | The caller has an open askıda bilet request on this trip and must cancel it first (docs/FundingRequests.md) |
 | 409 | `BOOKING_NOT_CANCELLABLE` | Booking is already cancelled, expired or completed |
 | 409 | `TRIP_ALREADY_STARTED` | Cancelling after the departure time |
 
