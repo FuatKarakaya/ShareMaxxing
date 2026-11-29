@@ -4,7 +4,7 @@ Returns a held payment when a passenger cancels a paid booking or the driver can
 
 ## Rules
 
-- Only a `HELD` payment can be refunded. A `RELEASED` payment never is (the ledger's `one_terminal_ledger_event` index also forbids it).
+- Only a `HELD` payment can be refunded. A `RELEASED` payment never is (the ledger's `one_terminal_ledger_event` index also forbids it). See [PaymentRelease.md](PaymentRelease.md).
 - The payment provider is always called **outside** a database transaction: no row lock is held across the network.
 - A refund is recorded only after the provider confirms it: payment `HELD → REFUNDED`, `refunded_at`, `provider_refund_id`, and a `REFUND` ledger row, all in one transaction.
 - The refund goes to the payer. For a funded seat (askıda bilet) that is the donor. The recipient gets no refund message, and no one learns who the donor is (`NFR-07`).
