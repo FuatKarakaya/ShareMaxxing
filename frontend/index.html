@@ -3,7 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f5f7f6" />
     <title>İTÜ ShareMaxxing</title>
+    <script>
+      // Apply the saved or OS theme before first paint (same rule as src/lib/theme.ts).
+      try {
+        var theme = localStorage.getItem('sharemaxxing-theme')
+        if (theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark')
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#09181a')
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

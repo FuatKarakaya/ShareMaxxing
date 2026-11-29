@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AppRoutes } from '../src/App'
@@ -46,7 +46,7 @@ test('creates a listing with explicit optional contact and opens its detail', as
   const user = userEvent.setup(); open('/barinma/yeni')
   await screen.findByRole('option', { name: district.name })
   await user.selectOptions(screen.getByLabelText(/^İlçe/), district.id)
-  await user.selectOptions(screen.getByLabelText(/^İlan türü/), 'NEED_ROOM')
+  await user.click(within(screen.getByRole('group', { name: /^İlan türü/ })).getByRole('radio', { name: /^Oda arıyorum/ }))
   await user.type(screen.getByLabelText(/^Başlık/), 'Oda arıyorum')
   await user.type(screen.getByLabelText(/^Açıklama/), 'Kampüse yakın olmalı.')
   await user.type(screen.getByLabelText(/^İletişim bilgisi/), 'İletişim metni')
