@@ -1,66 +1,93 @@
 # İTÜ ShareMaxxing
 
-A web and mobile platform where verified İTÜ students share intercity rides to and from İstanbul, fund seats for students in need, find housing and roommates, and ask questions in a student forum.
+A full-stack web platform where verified İTÜ students (`@itu.edu.tr`) share intercity rides to and from İstanbul, fund seats anonymously through **askıda bilet**, post or browse İstanbul housing listings, and ask questions in the student forum.
 
 ## Team
 
-| Member | Development Role | Management Role |
-| :---- | :---- | :---- |
-| Mehmet Fuat Karakaya | Backend Developer (Rides, Search, Booking) | Product Owner |
-| Ege Demir | DevOps, Authentication, Forum/Housing and AI Integration | Configuration Manager |
-| Alperen Akbaş | Backend Developer (Payments, Askıda Bilet) | Quality Assurance (QA) Manager |
-| Bünyamin İbrahim Kalaycı | Web Frontend Developer | Project Manager (GitHub Projects) |
-| Egemen Çevik | Mobile App Developer | UI/UX Coordinator |
+All five members contribute as full-stack developers alongside their project roles (see [Plan_v1.2.md](docs/Plan_v1.2.md) §4.1):
 
+| Member | Role(s) | Main Responsibilities |
+|---|---|---|
+| Mehmet Fuat Karakaya | Product Owner, Full-Stack Developer | Forum, Housing, Shared Web UI |
+| Ege Demir | Configuration Manager, Full-Stack Developer | Ride Posting & Search, Cost Sharing, Notifications |
+| Alperen Akbaş | QA Manager, Full-Stack Developer | Payments, Askıda Bilet, CI Pipeline |
+| Bünyamin İbrahim Kalaycı | Project Manager (GitHub Projects), Full-Stack Developer | Booking & Waitlist, AI Features, Cloud Deployment |
+| Egemen Çevik | UI/UX Coordinator, Full-Stack Developer | Trust & Safety, Admin Panel, Authentication |
 
-Backend setup and the sign-up/login API contract are documented in
-[AuthBackend.md](docs/AuthBackend.md).
+## Prerequisites
 
+- **Node.js 22.12+** and **npm** (CI runs on Node 22)
+- **Docker & Docker Compose** (recommended for local PostgreSQL 16) or a local **PostgreSQL 14+** instance
 
-From `backend/`, install dependencies, configure the local PostgreSQL connection, start PostgreSQL, generate the client, and apply migrations:
+Backend (`backend/`) and frontend (`frontend/`) are independent npm packages with separate lockfiles.
 
-```bash
+## Local Setup
+
+### 1. Start PostgreSQL and configure environment variables
+
+From `backend/`:
+
+- **macOS / Linux:**
+
+```sh
 cd backend
 npm install
 cp .env.example .env
-sudo docker compose up -d
-npm run db:generate
-npm run db:migrate
+docker compose up -d
 ```
 
-Do not use `prisma db push`: migrations also maintain this project’s raw-SQL constraints, indexes, triggers, views, and lookup data.
+- **Windows PowerShell:**
 
-Generate the deterministic mock dataset after migrations with:
-
-```bash
-npm run db:seed:mock
+```powershell
+cd backend
+npm.cmd ci
+Copy-Item .env.example .env
+docker compose up -d
 ```
 
-This runs `backend/prisma/seed-mock.ts`, is safe to re-run, and refuses to run in production.
+> On Windows PowerShell, use `npm.cmd` instead of `npm` if script execution policy blocks `npm.ps1`.
 
-## Development and CI
+Open `backend/.env` and set at least `DATABASE_URL` and `JWT_SECRET` (minimum 32 characters). With the bundled `backend/docker-compose.yml` container (`postgres:16`), use:
 
-- Work on feature branches. Do not commit directly
-  to main.
-- Open pull requests targeting main.
-- Every feature must include relevant automated tests.
+```env
+DATABASE_URL="postgresql://sharemaxxing:sharemaxxing@localhost:5432/sharemaxxing?schema=public"
+JWT_SECRET="replace-with-a-random-secret-of-at-least-32-characters"
+```
 
-### Database changes
+### 2. Initialize database schema & seed data
 
-- Coordinate shared schema changes with Alperen.
-- Every database structure change requires a Prisma
-  migration.
-- Commit schema.prisma and migration files together.
-- Never use prisma db push as a replacement for
-  committed migrations.
+From `backend/`:
 
-## Live site and deployment (WBS-29.1 / WBS-29.2)
+```sh
+npm run db:setup
+```
 
-The live site runs on Render (API and website) and Neon (database). Every merge to `main` is deployed automatically after the CI checks pass. Setup steps, settings and free-plan limits are in [CloudSetup.md](docs/CloudSetup.md).
+`db:setup` generates the Prisma client and runs committed migrations (including PostgreSQL `CHECK` constraints, partial unique indexes, views, triggers, and Turkish city/district/forum category lookup data).
 
-## Frontend development (WBS-4.1 / WBS-4.2)
+> **Important:** Never use `prisma db push`. Migrations maintain raw-SQL constraints, indexes, triggers, and lookup tables.
 
-The frontend uses the WBS-28.1 React 18, TypeScript, Vite, Tailwind CSS 3 and React Router 6 scaffold. Backend and frontend remain independent npm packages with separate lockfiles. Use Node.js 22.12+ (CI uses Node 22).
+Optional development data seeds:
+
+```sh
+npm run db:seed:mock    # deterministic development dataset (mock01@itu.edu.tr ... mock10@itu.edu.tr)
+# Or set SEED_PASSWORD in backend/.env and run:
+npm run db:seed         # minimal seed data
+```
+
+See [backend/README.md](backend/README.md) for all backend database and maintenance scripts.
+
+### 3. Start backend & frontend dev servers
+
+Terminal 1 (`backend/`):
+
+```sh
+cd backend
+npm run dev
+```
+
+The API listens on `http://localhost:3000` by default (configurable via `PORT`).
+
+Terminal 2 (`frontend/`):
 
 ```sh
 cd frontend
@@ -68,7 +95,53 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite, normally `http://localhost:5173`. On Windows PowerShell use `npm.cmd` if execution policy blocks `npm.ps1`.
+Open the Vite URL printed in the terminal (normally `http://localhost:5173`). Vite proxies `/api` and `/health` requests to `http://localhost:3000`.
+
+To test from a phone on the same local network:
+
+```sh
+npm run dev -- --host 0.0.0.0
+```
+
+Active frontend application routes: `/`, `/yolculuklar`, `/askida-bilet`, `/barinma`, `/forum`, and `/profil` (unknown routes render the shared 404 page).
+
+## Environment Variables (`backend/.env`)
+
+Reference values are in [backend/.env.example](backend/.env.example). Prisma, migrations, and secrets stay strictly inside `backend/`; never place secrets in frontend `VITE_*` variables.
+
+| Variable | Required | Default / Purpose |
+|---|---|---|
+| `DATABASE_URL` | Yes | PostgreSQL connection string for the API & CLI scripts |
+| `JWT_SECRET` | Yes | Signing secret for auth tokens (minimum 32 characters) |
+| `PORT` | No | Backend HTTP port (default `3000`) |
+| `FRONTEND_ORIGIN` | Production | Allowed CORS origin in production (leave unset locally) |
+| `TRUST_PROXY_HOPS` | Production | Number of trusted reverse-proxy hops (`1` on Render) |
+| `SEED_PASSWORD` | For `db:seed` | Password assigned when running `npm run db:seed` |
+| `TEST_DATABASE_URL` | No | Test DB override (defaults to `<DATABASE_NAME>_test`; must end in `_test`) |
+| `SMTP_URL` | No | SMTP URL or local mail catcher (e.g. Mailpit on port `1025`) |
+| `MAIL_FROM` | No | Sender address for verification & notification emails |
+| `PAYMENT_PROVIDER` | No | `"fake"` (default locally/CI) or `"iyzico"` |
+| `IYZICO_API_KEY` | For iyzico | Sandbox/production iyzico API key (keep out of git) |
+| `IYZICO_SECRET_KEY` | For iyzico | Sandbox/production iyzico secret key |
+| `IYZICO_BASE_URL` | For iyzico | iyzico endpoint (e.g. `https://sandbox-api.iyzipay.com`) |
+| `AI_BASE_URL` | No | OpenAI-compatible AI endpoint; leave unset to disable AI features |
+| `AI_API_KEY` | If AI enabled | Provider API key |
+| `AI_MODEL` | If AI enabled | Moderation / chat model name |
+| `AI_DAILY_LIMIT` | No | Daily AI moderation budget cap (e.g. `200`) |
+| `AI_EMBEDDING_MODEL` | No | Embedding model for optional AI forum search (`docs/AiForumSearch.md`) |
+
+## Tests & Verification
+
+From `backend/` (requires running PostgreSQL for integration tests; test suites automatically prepare the `*_test` database):
+
+```sh
+npx prisma validate
+npm run build:code
+npm test
+npm run ledger:check
+```
+
+From `frontend/`:
 
 ```sh
 npm run lint
@@ -78,8 +151,19 @@ npm run build
 npm run preview
 ```
 
-The Turkish shared layout includes responsive navigation, a skip link, page frame, footer and reusable form, card, button and alert components. `/` is the home page. `/yolculuklar`, `/askida-bilet`, `/barinma` and `/forum` are labelled placeholders for later work packages; unknown URLs show the shared 404 page. Tests live in `frontend/tests/` and use Vitest and React Testing Library. See [frontend conventions](frontend/README.md) for extension points.
+## Development & Workflow Rules
 
-The shell runs without a database or environment file. Future requests use `frontend/src/lib/api.ts`; Vite proxies `/api` and `/health` to the Express backend at `http://localhost:3000`. Start that backend separately using [the authentication guide](docs/AuthBackend.md). Prisma, migrations and `DATABASE_URL` belong only in `backend/`; never put secrets in `VITE_*` variables. The backend ignore rules retain `.env.example` while excluding real `.env` files.
+- Work on feature branches created from `main`; open pull requests targeting `main` and link closing issues (`Closes #<id>`).
+- Never commit directly to `main`, and include automated tests with every feature or bug fix.
+- Coordinate shared `backend/prisma/schema.prisma` changes carefully, always create a Prisma migration, and commit `schema.prisma` + migration SQL together.
 
-For a phone on the same network, use `npm run dev -- --host 0.0.0.0`. A production static host must rewrite application routes to `index.html` and route `/api` to the backend, or supply a public `VITE_API_BASE_URL` with appropriate backend CORS support.
+## Cloud Deployment
+
+Production runs on Render (API + static frontend) and Neon PostgreSQL, deploying automatically from `main` after `ci-checks` passes. See [CloudSetup.md](docs/CloudSetup.md) for deployment configuration and free-tier constraints, and [frontend/README.md](frontend/README.md) for frontend static hosting & extension notes.
+
+## Documentation Index
+
+- **Project Planning & Requirements:** [Charter_v1.1.md](docs/Charter_v1.1.md) · [Plan_v1.2.md](docs/Plan_v1.2.md) · [RequirementsSpec.md](docs/RequirementsSpec.md) · [databaseplan.md](docs/databaseplan.md) · [DemoScript.md](docs/DemoScript.md)
+- **Backend Architecture & Features:** [AuthBackend.md](docs/AuthBackend.md) · [TripBackend.md](docs/TripBackend.md) · [BookingBackend.md](docs/BookingBackend.md) · [Waitlist.md](docs/Waitlist.md) · [HousingBackend.md](docs/HousingBackend.md) · [ForumBackend.md](docs/ForumBackend.md) · [ForumSearch.md](docs/ForumSearch.md) · [UserReports.md](docs/UserReports.md) · [NotificationBackend.md](docs/NotificationBackend.md)
+- **Frontend Modules:** [TripPages.md](docs/TripPages.md) · [BookingPages.md](docs/BookingPages.md) · [HousingPages.md](docs/HousingPages.md) · [ForumPages.md](docs/ForumPages.md) · [NotificationBell.md](docs/NotificationBell.md)
+- **AI & Operations:** [AiProvider.md](docs/AiProvider.md) · [AiFlagging.md](docs/AiFlagging.md) · [AiForumSearch.md](docs/AiForumSearch.md) · [CloudSetup.md](docs/CloudSetup.md) · [SpeedAndLoadChecks.md](docs/SpeedAndLoadChecks.md)
