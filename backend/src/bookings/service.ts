@@ -88,6 +88,17 @@ export async function createBooking(passengerId: string, tripId: string) {
     if (live.some(booking => booking.passengerId === passengerId)) {
       throw new ApiError(409, 'ALREADY_BOOKED', 'Bu yolculukta zaten bir rezervasyonunuz var.');
     }
+    // An open askıda bilet request would clash with a later funded booking (WBS-12.1).
+    const openRequest = await tx.sponsorshipRequest.count({
+      where: { tripId, recipientId: passengerId, status: { in: ['OPEN', 'FUNDING'] }, expiresAt: { gt: now } },
+    });
+    if (openRequest > 0) {
+      throw new ApiError(
+        409,
+        'FUNDING_REQUEST_OPEN',
+        'Bu yolculuk için açık bir askıda bilet talebiniz var. Önce talebinizi iptal edin.',
+      );
+    }
     // A seat offered to someone on the waitlist is not free for anyone else.
     if (live.length + await seatsOfferedToOthers(tx, tripId, passengerId, now) >= trip.seatCapacity) {
       throw new ApiError(409, 'TRIP_FULL', 'Bu yolculukta boş koltuk kalmadı.');

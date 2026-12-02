@@ -27,6 +27,11 @@ type TripCancellationInput = RouteLabels & {
   passengerIds: string[];
 };
 
+type FundingRequestsCancelledInput = RouteLabels & {
+  tripId: string;
+  recipientIds: string[];
+};
+
 type PaymentNotificationInput = RouteLabels & {
   paymentId: string;
   bookingId: string;
@@ -161,6 +166,26 @@ export async function notifyTripCancelled(db: DbClient, input: TripCancellationI
         text: `${route} yolculuğu sürücü tarafından iptal edildi. Rezervasyonunuz sonlandırıldı.`,
         link: '/yolculuklar/rezervasyonlarim',
         metadata: { tripId: input.tripId, role: 'PASSENGER' },
+      },
+      db,
+    );
+  }
+}
+
+/**
+ * Tell students whose open askıda bilet request closed because the driver cancelled the trip.
+ * Only the requester is told; the text has their own route and no one else's identity.
+ */
+export async function notifyFundingRequestsCancelled(db: DbClient, input: FundingRequestsCancelledInput) {
+  const route = formatRoute(input);
+  for (const recipientId of new Set(input.recipientIds)) {
+    await createNotification(
+      {
+        recipientId,
+        kind: 'CANCELLATION',
+        text: `${route} yolculuğu sürücü tarafından iptal edildi. Askıda bilet talebiniz kapatıldı.`,
+        link: '/askida-bilet',
+        metadata: { tripId: input.tripId, role: 'FUNDING_REQUESTER' },
       },
       db,
     );
