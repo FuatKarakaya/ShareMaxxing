@@ -27,6 +27,18 @@ services:
         value: https://sharemaxxing-web.onrender.com
       - key: TRUST_PROXY_HOPS
         value: "1"
+      # Makes the API pick iyzico; the fake payment page never runs on the live site.
+      - key: NODE_ENV
+        value: production
+      - key: PAYMENT_PROVIDER
+        value: iyzico
+      - key: IYZICO_BASE_URL
+        value: https://sandbox-api.iyzipay.com
+      # iyzico sandbox keys. Entered once in the Render Dashboard, never committed.
+      - key: IYZICO_API_KEY
+        sync: false
+      - key: IYZICO_SECRET_KEY
+        sync: false
 
   # React frontend, served as static files
   - type: web
