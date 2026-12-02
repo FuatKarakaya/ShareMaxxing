@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { sections, standalonePages } from '../../config/navigation'
+import { verifyStoredSession } from '../../features/content/session'
 import { Footer } from './Footer'
 import { Navigation } from './Navigation'
 
@@ -8,6 +9,10 @@ export function AppLayout() {
   const { pathname } = useLocation()
   const mainRef = useRef<HTMLElement>(null)
   const previousPath = useRef(pathname)
+
+  useEffect(() => {
+    void verifyStoredSession()
+  }, [])
 
   useEffect(() => {
     const title = pathname === '/' ? 'Ana sayfa' : sections.find((section) => section.path === pathname || pathname.startsWith(`${section.path}/`))?.title ?? standalonePages.find((page) => page.path === pathname)?.title ?? 'Sayfa bulunamadı'

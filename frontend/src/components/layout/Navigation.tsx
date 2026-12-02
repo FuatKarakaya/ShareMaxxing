@@ -5,6 +5,7 @@ import { sections } from '../../config/navigation'
 import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { LogoMark, Wordmark } from './Logo'
+import { AccountMenu } from '../../features/auth/AccountMenu'
 import { NotificationBell } from '../../features/notifications/NotificationBell'
 import { useStudentSession } from '../../features/content/session'
 import { ThemeToggle } from './ThemeToggle'
@@ -126,6 +127,7 @@ export function Navigation() {
           </nav>
 
           <NotificationBell onNavigate={closeMenu} onOpen={closeMenu} />
+          <AccountMenu onNavigate={closeMenu} onOpen={closeMenu} />
           <ThemeToggle />
         </div>
       </header>
