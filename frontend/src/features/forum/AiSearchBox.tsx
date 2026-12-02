@@ -33,7 +33,8 @@ export function AiSearchBox({ onKeywordSearch }: { onKeywordSearch: (keyword: st
   const keywordButton = <Button variant="secondary" onClick={() => onKeywordSearch(query.trim().slice(0, 200))}><Search aria-hidden="true" />Anahtar kelimeyle ara</Button>
 
   return (
-    <div className="relative isolate overflow-hidden rounded-[1.75rem] bg-brand-line/80 p-[1.5px] shadow-[0_28px_60px_-28px_rgb(33_116_105_/_0.6)] dark:bg-brand-line">
+    <div className="relative isolate overflow-clip rounded-[1.75rem] bg-brand-line/80 p-[1.5px] shadow-[0_28px_60px_-28px_rgb(33_116_105_/_0.6)] dark:bg-brand-line">
+      {/* overflow-clip, not hidden: the orbit is 3× wider than the card, and an overflow-hidden box can still be scrolled sideways (e.g. by focus or scrollIntoView). */}
       <div aria-hidden="true" className="ai-orbit motion-safe:animate-spin-slow" />
       <div className="overflow-hidden rounded-[calc(1.75rem-1.5px)] bg-card">
         <div className="dark ai-hero relative isolate px-5 py-7 text-ink sm:px-8 sm:py-9">
