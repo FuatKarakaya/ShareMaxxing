@@ -4,6 +4,16 @@ import { HousingPage } from '../features/housing/HousingPage'
 import { ForumPage } from '../features/forum/ForumPage'
 import { ProfilePage } from '../features/profiles/ProfilePage'
 import { FundingPage } from '../features/funding/FundingPage'
+import { LoginPage } from '../features/auth/LoginPage'
+import { SignUpPage } from '../features/auth/SignUpPage'
+import { VerifyEmailPage } from '../features/auth/VerifyEmailPage'
+
+// Routed pages that are not shown in the main menu or as home cards.
+export const standalonePages: { path: string; title: string; page: ComponentType }[] = [
+  { path: '/giris', title: 'Giriş yap', page: LoginPage },
+  { path: '/kayit', title: 'Kayıt ol', page: SignUpPage },
+  { path: '/dogrula', title: 'E-posta doğrulama', page: VerifyEmailPage },
+]
 
 /**
  * `symbol` is the short category label shown above the title on home cards (icons come from sectionIcons.ts).
