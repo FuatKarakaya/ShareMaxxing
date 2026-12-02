@@ -7,6 +7,7 @@ import {
 } from '../bookings/service';
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
+import { releaseHeldPayments } from '../payments/release';
 import { toTripResponse, tripSelect } from '../trips/service';
 
 // Number of hours after departureAt after which unconfirmed rides finish automatically (FR-18, databaseplan.md 5.D).
@@ -55,19 +56,27 @@ export async function confirmDriverCompletion(driverId: string, tripId: string, 
       });
     }
 
-    // Complete all CONFIRMED bookings (funded seats included) where the passenger has already confirmed.
-    // TODO(WBS-10.2): trigger HELD payment release for newly COMPLETED bookings.
-    const completedResult = await tx.booking.updateMany({
+    // Complete all CONFIRMED bookings (funded seats included) where the passenger has already confirmed,
+    // and release their held payments to the driver (WBS-10.2).
+    const eligible = await tx.booking.findMany({
       where: {
         tripId,
         status: 'CONFIRMED',
         passengerCompletedAt: { not: null },
       },
-      data: {
-        status: 'COMPLETED',
-        completedAt: now,
-      },
+      select: { id: true },
     });
+    const completedIds = eligible.map(booking => booking.id);
+    if (completedIds.length > 0) {
+      await tx.booking.updateMany({
+        where: { id: { in: completedIds } },
+        data: {
+          status: 'COMPLETED',
+          completedAt: now,
+        },
+      });
+      await releaseHeldPayments(tx, tripId, completedIds, now);
+    }
 
     await syncTripCompletionStatus(tx, tripId, trip.status, driverCompletedAt);
 
@@ -79,7 +88,7 @@ export async function confirmDriverCompletion(driverId: string, tripId: string, 
 
     return {
       trip: toTripResponse(updatedTrip),
-      completedBookingCount: completedResult.count,
+      completedBookingCount: completedIds.length,
     };
   });
 }
@@ -119,7 +128,6 @@ export async function confirmPassengerCompletion(passengerId: string, bookingId:
     const bothConfirmed = trip.driverCompletedAt !== null;
 
     // Both timestamps must be present whenever status transitions to COMPLETED (bookings_completed_chk).
-    // TODO(WBS-10.2): trigger HELD payment release when status transitions to COMPLETED.
     const updated = await tx.booking.update({
       where: { id: bookingId },
       data: bothConfirmed
@@ -129,6 +137,8 @@ export async function confirmPassengerCompletion(passengerId: string, bookingId:
     });
 
     if (bothConfirmed) {
+      // The ride has ended for this booking: release its held payment to the driver (WBS-10.2).
+      await releaseHeldPayments(tx, owned.tripId, [bookingId], now);
       await syncTripCompletionStatus(tx, owned.tripId, trip.status, trip.driverCompletedAt);
       return tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: bookingSelect });
     }
@@ -153,6 +163,7 @@ export async function autoCompleteOverdueRides(now = new Date()) {
   let driverAutoConfirmedCount = 0;
   const completedBookingIds: string[] = [];
   const completedTripIds: string[] = [];
+  const releasedPaymentIds: string[] = [];
 
   for (const candidate of candidates) {
     await prisma.$transaction(async tx => {
@@ -178,7 +189,6 @@ export async function autoCompleteOverdueRides(now = new Date()) {
         select: { id: true, passengerCompletedAt: true },
       });
 
-      // TODO(WBS-10.2): trigger HELD payment release for each completed booking.
       for (const booking of confirmedBookings) {
         await tx.booking.update({
           where: { id: booking.id },
@@ -190,6 +200,8 @@ export async function autoCompleteOverdueRides(now = new Date()) {
         });
         completedBookingIds.push(booking.id);
       }
+      // Release the held payments of the bookings completed here (WBS-10.2).
+      releasedPaymentIds.push(...await releaseHeldPayments(tx, trip.id, confirmedBookings.map(booking => booking.id), now));
 
       const remainingCount = await tx.booking.count({
         where: {
@@ -212,5 +224,6 @@ export async function autoCompleteOverdueRides(now = new Date()) {
     driverAutoConfirmedCount,
     completedBookingIds,
     completedTripIds,
+    releasedPaymentIds,
   };
 }
