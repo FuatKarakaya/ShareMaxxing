@@ -52,8 +52,8 @@ export function BookSeatAction({ tripId }: { tripId: string }) {
         loading={action.busy}
         onClick={() => {
           void action.run(async () => {
-            await contentRequest('/bookings', { method: 'POST', body: JSON.stringify({ tripId }) })
-            navigate(MY_BOOKINGS_PATH, { state: { justBooked: true } })
+            const result = await contentRequest<{ booking: { id: string } }>('/bookings', { method: 'POST', body: JSON.stringify({ tripId }) })
+            navigate(MY_BOOKINGS_PATH, { state: { justBookedId: result.booking.id } })
           })
         }}
       >
@@ -317,7 +317,9 @@ function EmptyBookings() {
 export function MyBookingsList() {
   const list = useResource<{ bookings: Booking[] }>('/bookings')
   const location = useLocation()
-  const justBooked = Boolean((location.state as { justBooked?: boolean } | null)?.justBooked)
+  const justBookedId = (location.state as { justBookedId?: string } | null)?.justBookedId
+  // The banner asks for payment, so it is shown only while the new booking still waits for it.
+  const justBooked = Boolean(justBookedId && list.data?.bookings.some(booking => booking.id === justBookedId && booking.status === 'PENDING_PAYMENT'))
 
   return (
     <div className="space-y-6">
