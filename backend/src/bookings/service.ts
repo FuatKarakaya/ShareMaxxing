@@ -1,7 +1,9 @@
-import { Prisma, type BookingStatus } from '@prisma/client';
+import { Prisma, type BookingStatus, type Trip } from '@prisma/client';
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
 import { notifyBookingCancelled, notifyBookingCreated } from '../notifications/events';
+import type { PaymentProvider } from '../payments/provider';
+import { lockPayment, markRefunded, notifyRefund, requestRefund, requireProvider } from '../payments/refunds';
 import { markBooked, refreshWaitlist, seatsOfferedToOthers } from '../waitlist/service';
 
 // A PENDING_PAYMENT booking holds its seat this long while the passenger pays (database plan 4.2).
@@ -127,8 +129,33 @@ export async function listMyBookings(passengerId: string) {
   return rows.map(toBookingResponse);
 }
 
-export async function cancelBooking(passengerId: string, bookingId: string) {
-  const row = await prisma.$transaction(async tx => {
+// Marks the booking cancelled, offers the seat to the waitlist and notifies.
+// The caller holds the trip lock.
+async function cancelLockedBooking(tx: Tx, trip: Trip, bookingId: string, passengerId: string, isFundedSeat: boolean, now: Date) {
+  const cancelled = await tx.booking.update({
+    where: { id: bookingId },
+    data: { status: 'CANCELLED', cancelledAt: now },
+    select: bookingSelect,
+  });
+  // The freed seat is offered to the first person on the waitlist (UC-07 A1).
+  await refreshWaitlist(tx, trip, now);
+  await notifyBookingCancelled(tx, {
+    tripId: cancelled.trip.id,
+    bookingId: cancelled.id,
+    driverId: cancelled.trip.driver.id,
+    passengerId,
+    originCityName: cancelled.trip.originCity.name,
+    destinationCityName: cancelled.trip.destinationCity.name,
+    isFundedSeat,
+  });
+  return cancelled;
+}
+
+// Cancels the caller's own booking (WBS-7.1). A CONFIRMED booking's held payment is
+// refunded first (WBS-11.1): the provider is called outside any transaction, and the
+// booking is cancelled only after the refund succeeds. A failed refund changes nothing.
+export async function cancelBooking(getProvider: () => PaymentProvider, passengerId: string, bookingId: string) {
+  const step = await prisma.$transaction(async tx => {
     const owned = await tx.booking.findFirst({ where: { id: bookingId, passengerId }, select: { tripId: true } });
     // Another user's booking looks the same as a missing one.
     if (!owned) throw new ApiError(404, 'BOOKING_NOT_FOUND', 'Rezervasyon bulunamadı.');
@@ -146,23 +173,40 @@ export async function cancelBooking(passengerId: string, bookingId: string) {
     if (trip.departureAt <= now) {
       throw new ApiError(409, 'TRIP_ALREADY_STARTED', 'Yolculuk başladıktan sonra rezervasyon iptal edilemez.');
     }
-    // TODO(WBS-11.1): refund the held payment of a CONFIRMED booking here, in this transaction.
-    const cancelled = await tx.booking.update({
-      where: { id: bookingId },
-      data: { status: 'CANCELLED', cancelledAt: now },
-      select: bookingSelect,
-    });
-    // The freed seat is offered to the first person on the waitlist (UC-07 A1).
-    await refreshWaitlist(tx, trip, now);
-    await notifyBookingCancelled(tx, {
-      tripId: cancelled.trip.id,
-      bookingId: cancelled.id,
-      driverId: cancelled.trip.driver.id,
-      passengerId,
-      originCityName: cancelled.trip.originCity.name,
-      destinationCityName: cancelled.trip.destinationCity.name,
-      isFundedSeat: booking.sponsorshipRequestId !== null,
-    });
+    const held = booking.status === 'CONFIRMED'
+      ? await tx.payment.findFirst({ where: { bookingId, status: 'HELD' } })
+      : null;
+    if (!held) {
+      // No money is held (unpaid reservation): cancel right away.
+      const row = await cancelLockedBooking(tx, trip, bookingId, passengerId, booking.sponsorshipRequestId !== null, now);
+      return { kind: 'done', row } as const;
+    }
+    // Nothing is written yet: the refund must succeed first.
+    return { kind: 'refund', held, tripId: owned.tripId, isFundedSeat: booking.sponsorshipRequestId !== null } as const;
+  });
+  if (step.kind === 'done') return toBookingResponse(step.row);
+
+  const { held, tripId, isFundedSeat } = step;
+  const result = await requestRefund(requireProvider(getProvider), held);
+  if (!result.ok) {
+    // A concurrent cancel may have refunded it already: then this one succeeded too.
+    const current = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId }, select: bookingSelect });
+    if (current.status === 'CANCELLED' && current.payments[0]?.status === 'REFUNDED') return toBookingResponse(current);
+    console.error('Refund failed; booking left unchanged.', { paymentId: held.id, failureCode: result.failureCode });
+    throw new ApiError(502, 'REFUND_FAILED', `İade yapılamadı, rezervasyonunuz iptal edilmedi. ${result.message}`);
+  }
+
+  const row = await prisma.$transaction(async tx => {
+    const trip = await lockTrip(tx, tripId);
+    const now = new Date();
+    const payment = await lockPayment(tx, held.id);
+    const refunded = await markRefunded(tx, payment, result.providerRefundId, now);
+    const booking = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { status: true } });
+    // The money is already back, so the departure time is not checked again here.
+    const cancelled = booking.status === 'CONFIRMED'
+      ? await cancelLockedBooking(tx, trip, bookingId, passengerId, isFundedSeat, now)
+      : await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: bookingSelect });
+    if (refunded) await notifyRefund(tx, payment);
     return cancelled;
   });
   return toBookingResponse(row);

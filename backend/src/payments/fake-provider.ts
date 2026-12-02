@@ -32,6 +32,9 @@ export class FakePaymentProvider implements PaymentProvider {
   private readonly checkouts = new Map<string, FakeCheckout>();
   private readonly transactions = new Map<string, FakeTransaction>();
   private startFailure: ProviderFailure | null = null;
+  private refundFailure: ProviderFailure | null = null;
+  // How many times refund() was called, for tests.
+  refundCalls = 0;
 
   async startCheckout(request: StartCheckoutRequest): Promise<StartCheckoutResult> {
     if (this.startFailure) return this.startFailure;
@@ -64,8 +67,16 @@ export class FakePaymentProvider implements PaymentProvider {
   }
 
   async refund(providerTransactionId: string, amountMinor: bigint): Promise<RefundResult> {
-    const tx = this.transactions.get(providerTransactionId);
-    if (!tx) return failure('UNKNOWN_TRANSACTION', 'Ödeme bulunamadı.');
+    this.refundCalls += 1;
+    if (this.refundFailure) return this.refundFailure;
+    if (amountMinor <= 0n) return failure('INVALID_AMOUNT', 'Geçersiz iade tutarı.');
+    // The fake forgets its payments on every restart, and seeded payments were never
+    // made here. An unknown transaction is refunded as it is, so local cancels work.
+    let tx = this.transactions.get(providerTransactionId);
+    if (!tx) {
+      tx = { amountMinor };
+      this.transactions.set(providerTransactionId, tx);
+    }
     if (amountMinor !== tx.amountMinor) return failure('INVALID_AMOUNT', 'İade tutarı ödeme tutarıyla aynı olmalı.');
     tx.refundId ??= `fake-refund-${randomUUID()}`;
     return { ok: true, providerRefundId: tx.refundId };
@@ -82,6 +93,11 @@ export class FakePaymentProvider implements PaymentProvider {
   // Makes the next startCheckout calls fail (null restores normal behaviour).
   failStart(result: ProviderFailure | null) {
     this.startFailure = result;
+  }
+
+  // Makes the next refund calls fail (null restores normal behaviour).
+  failRefund(result: ProviderFailure | null) {
+    this.refundFailure = result;
   }
 
   // The checkout behind a token, or undefined (used by the local fake page).

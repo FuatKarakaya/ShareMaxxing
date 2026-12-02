@@ -3,6 +3,7 @@ import { authenticate } from '../auth/middleware';
 import { ApiError } from '../lib/errors';
 import { FakePaymentProvider } from './fake-provider';
 import { formatPrice, type PaymentProvider } from './provider';
+import { refundOwedPayment, requireProvider } from './refunds';
 import { handleCheckoutCallback, type CallbackOutcome } from './service';
 import { startCheckout } from './service';
 
@@ -27,19 +28,20 @@ function clientIp(req: Request) {
 export function createPaymentRouter(getProvider: () => PaymentProvider): Router {
   const router = Router();
 
-  function provider() {
-    try {
-      return getProvider();
-    } catch (error) {
-      console.error('Payment provider is not configured:', error instanceof Error ? error.message : error);
-      throw new ApiError(503, 'PAYMENTS_UNAVAILABLE', 'Ödeme şu anda kullanılamıyor.');
-    }
-  }
+  const provider = () => requireProvider(getProvider);
 
   async function callback(paymentId: string, token: string | undefined) {
     if (!UUID.test(paymentId)) return { bookingId: null, status: 'failed', code: 'PAYMENT_NOT_FOUND' } as const;
     try {
-      return await handleCheckoutCallback(provider(), paymentId.toLowerCase(), token);
+      const outcome = await handleCheckoutCallback(provider(), paymentId.toLowerCase(), token);
+      if (outcome.status === 'expired') {
+        // Paid too late: the seat was not confirmed, so the money goes back now.
+        // If this fails, the refund sweep retries it (WBS-11.1).
+        await refundOwedPayment(provider(), paymentId.toLowerCase()).catch(error => {
+          console.error('Late payment refund failed:', error instanceof Error ? error.name : 'UnknownError');
+        });
+      }
+      return outcome;
     } catch (error) {
       console.error('Payment callback failed:', error instanceof Error ? error.name : 'UnknownError');
       return { bookingId: null, status: 'pending', code: 'CALLBACK_ERROR' } as const;

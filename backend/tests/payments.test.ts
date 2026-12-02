@@ -187,15 +187,19 @@ test('a callback without a token or for an unknown payment fails safely', async 
   expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('PENDING');
 });
 
-test('a payment that arrives after the reservation expired is held but does not confirm the seat', async () => {
+test('a payment that arrives after the reservation expired does not confirm the seat and is refunded', async () => {
   const { passenger, bookingId } = await pendingBooking();
   const { paymentId, checkoutToken } = await startPayment(passenger.token, bookingId);
   await prisma.booking.update({ where: { id: bookingId }, data: { createdAt: new Date(Date.now() - 2 * HOUR), reservationExpiresAt: new Date(Date.now() - HOUR) } });
 
   expect(redirectParams(await callback(paymentId, checkoutToken))).toEqual({ bookingId, status: 'expired' });
-  expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('HELD');
+  expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('REFUNDED');
   expect((await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } })).status).toBe('EXPIRED');
-  expect(await ledgerTypes(paymentId)).toEqual([['PAYMENT', 40000n], ['HOLD', 40000n]]);
+  expect(await ledgerTypes(paymentId)).toEqual([['PAYMENT', 40000n], ['HOLD', 40000n], ['REFUND', 40000n]]);
+
+  // A duplicate callback reports the same outcome and refunds nothing twice.
+  expect(redirectParams(await callback(paymentId, checkoutToken))).toEqual({ bookingId, status: 'expired' });
+  expect(await ledgerTypes(paymentId)).toHaveLength(3);
 });
 
 test('a provider error at checkout closes the new attempt', async () => {
