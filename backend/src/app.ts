@@ -5,6 +5,7 @@ import { createAuthRouter } from './auth/router';
 import { createBookingRouter } from './bookings/router';
 import { createForumRouter } from './forum/router';
 import { createFundingRouter } from './funding/router';
+import { createModerationRouter } from './moderation/router';
 import { createPaymentProvider, type PaymentProvider } from './payments';
 import { createPaymentRouter } from './payments/router';
 import { createReportRouter } from './reports/router';
@@ -30,6 +31,7 @@ export function createApp(sendVerificationCode?: SendVerificationCode, paymentPr
     res.status(200).json({ status: 'ok' });
   });
   app.use('/api/reports', createReportRouter());
+  app.use('/api/moderation', createModerationRouter());
   app.use('/api/profiles', profilesRouter);
   app.use('/api/forum', createForumRouter());
   app.use('/api/auth', createAuthRouter(sendVerificationCode));

@@ -47,8 +47,9 @@ Time limit: about 15 minutes. Each block names who presents it.
    booking paid during the demo (step 1.5): the seeded payments have fake IDs
    that the iyzico sandbox cannot refund.
 3. On the trip that already took place, Mert and the passenger mark the ride
-   as ended; the payment is released and both rate each other. *(not built
-   yet, WBS-9.x, WBS-10.2, WBS-16.x)*
+   as ended; the payment is released (RELEASE in the ledger, and Mert gets a
+   payment notification) and both rate each other. *(rating not built yet,
+   WBS-16.x)*
 
 ## 4. Askıda bilet — SC-04 (Alperen) · 2 min
 

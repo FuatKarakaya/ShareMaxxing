@@ -70,6 +70,7 @@ Optional development data seeds:
 
 ```sh
 npm run db:seed:mock    # deterministic development dataset (mock01@itu.edu.tr ... mock10@itu.edu.tr)
+npm run db:seed:demo    # deterministic demo dataset aligned with docs/DemoScript.md (see docs/DemoData.md)
 # Or set SEED_PASSWORD in backend/.env and run:
 npm run db:seed         # minimal seed data
 ```
@@ -163,7 +164,7 @@ Production runs on Render (API + static frontend) and Neon PostgreSQL, deploying
 
 ## Documentation Index
 
-- **Project Planning & Requirements:** [Charter_v1.1.md](docs/Charter_v1.1.md) · [Plan_v1.2.md](docs/Plan_v1.2.md) · [RequirementsSpec.md](docs/RequirementsSpec.md) · [databaseplan.md](docs/databaseplan.md) · [DemoScript.md](docs/DemoScript.md)
-- **Backend Architecture & Features:** [AuthBackend.md](docs/AuthBackend.md) · [TripBackend.md](docs/TripBackend.md) · [BookingBackend.md](docs/BookingBackend.md) · [Waitlist.md](docs/Waitlist.md) · [HousingBackend.md](docs/HousingBackend.md) · [ForumBackend.md](docs/ForumBackend.md) · [ForumSearch.md](docs/ForumSearch.md) · [UserReports.md](docs/UserReports.md) · [NotificationBackend.md](docs/NotificationBackend.md)
+- **Project Planning & Requirements:** [Charter_v1.1.md](docs/Charter_v1.1.md) · [Plan_v1.2.md](docs/Plan_v1.2.md) · [RequirementsSpec.md](docs/RequirementsSpec.md) · [databaseplan.md](docs/databaseplan.md) · [DemoScript.md](docs/DemoScript.md) · [DemoData.md](docs/DemoData.md)
+- **API Reference & Backend Features:** [ApiDocumentation.md](docs/ApiDocumentation.md) · [AuthBackend.md](docs/AuthBackend.md) · [TripBackend.md](docs/TripBackend.md) · [RideCompletion.md](docs/RideCompletion.md) · [BookingBackend.md](docs/BookingBackend.md) · [Waitlist.md](docs/Waitlist.md) · [HousingBackend.md](docs/HousingBackend.md) · [ForumBackend.md](docs/ForumBackend.md) · [ForumSearch.md](docs/ForumSearch.md) · [UserReports.md](docs/UserReports.md) · [NotificationBackend.md](docs/NotificationBackend.md) · [NotificationEvents.md](docs/NotificationEvents.md)
 - **Frontend Modules:** [TripPages.md](docs/TripPages.md) · [BookingPages.md](docs/BookingPages.md) · [HousingPages.md](docs/HousingPages.md) · [ForumPages.md](docs/ForumPages.md) · [NotificationBell.md](docs/NotificationBell.md)
 - **AI & Operations:** [AiProvider.md](docs/AiProvider.md) · [AiFlagging.md](docs/AiFlagging.md) · [AiForumSearch.md](docs/AiForumSearch.md) · [CloudSetup.md](docs/CloudSetup.md) · [SpeedAndLoadChecks.md](docs/SpeedAndLoadChecks.md)
