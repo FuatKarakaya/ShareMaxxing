@@ -1,3 +1,4 @@
+import type { UserRole } from '@prisma/client';
 import type { RequestHandler } from 'express';
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
@@ -24,3 +25,18 @@ export const authenticate: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
+
+export function requireRole(...allowed: UserRole[]): RequestHandler {
+  return (_req, res, next) => {
+    const user = res.locals.user as { role?: UserRole } | undefined;
+    if (!user?.role) {
+      next(new ApiError(401, 'UNAUTHORIZED', 'Giriş yapmanız gerekiyor.'));
+      return;
+    }
+    if (!allowed.includes(user.role)) {
+      next(new ApiError(403, 'FORBIDDEN', 'Bu işlem için yetkiniz yok.'));
+      return;
+    }
+    next();
+  };
+}
