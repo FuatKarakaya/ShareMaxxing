@@ -44,11 +44,14 @@ npm run db:migrate     # create or apply migrations during schema development
 npm run db:reset       # wipe local DB, re-apply migrations, and run base seed
 npm run db:test:setup  # prepare the *_test database with committed migrations
 npm run db:test:reset  # reset the *_test database
-npm run db:seed        # add the minimal seed dataset (requires SEED_PASSWORD)
-npm run db:seed:mock   # add deterministic mock dataset (mock01..mock10@itu.edu.tr)
-npm run ledger:check   # check payment balances against append-only ledger
-npm run forum:index    # backfill forum embeddings for optional AI search
-npm test               # compile and run Jest integration & unit test suites
+npm run db:seed              # add the minimal seed dataset (requires SEED_PASSWORD)
+npm run db:seed:mock         # add deterministic mock dataset (mock01..mock10@itu.edu.tr)
+npm run db:seed:demo         # add deterministic demo dataset aligned with docs/DemoScript.md
+npm run ledger:check         # check payment balances against append-only ledger
+npm run forum:index          # backfill forum embeddings for optional AI search
+npm run rides:auto-complete  # auto-complete overdue rides 48h past departure
+npm run notifications:reminders # send idempotent 24h post-departure ride-end reminders
+npm test                     # compile and run Jest integration & unit test suites
 ```
 
 ## Mock Seed
