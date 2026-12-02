@@ -19,6 +19,7 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     res.status(413).json({ error: { code: 'BODY_TOO_LARGE', message: 'İstek gövdesi çok büyük.' } });
     return;
   }
-  console.error('Unhandled API error:', error instanceof Error ? error.name : 'UnknownError');
+  const code = typeof error?.code === 'string' ? ` ${error.code}` : '';
+  console.error(`Unhandled API error: ${error instanceof Error ? error.name : 'UnknownError'}${code}`);
   res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Beklenmeyen bir hata oluştu.' } });
 };
