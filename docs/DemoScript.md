@@ -53,11 +53,12 @@ Time limit: about 15 minutes. Each block names who presents it.
 
 ## 4. Askıda bilet — SC-04 (Alperen) · 2 min
 
-*(not built yet, WBS-12.x, WBS-13.x)*
+*(paying for a request is not built yet, WBS-13.x)*
 
-1. As Zeynep, create a request for a trip to Bursa.
-2. As Can, open the pool: only the amount and the date are shown. Pay the
-   request; the thank-you screen shows no name and no route.
+1. As Zeynep, open a trip to Bursa and click "Askıda bilet iste". The panel
+   now shows the open request instead of the booking button.
+2. As Can, open Askıda bilet: the pool shows only the amount and the date.
+   Pay the request; the thank-you screen shows no name and no route.
 3. As Zeynep, show the notification and the booking. As the driver, show that
    the passenger list does not name the donor.
 

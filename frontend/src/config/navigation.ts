@@ -3,6 +3,7 @@ import { TripsPage } from '../features/trips/TripsPage'
 import { HousingPage } from '../features/housing/HousingPage'
 import { ForumPage } from '../features/forum/ForumPage'
 import { ProfilePage } from '../features/profiles/ProfilePage'
+import { FundingPage } from '../features/funding/FundingPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { SignUpPage } from '../features/auth/SignUpPage'
 import { VerifyEmailPage } from '../features/auth/VerifyEmailPage'
@@ -30,6 +31,7 @@ export const sections: Section[] = [
   },
   {
     path: '/askida-bilet',
+    page: FundingPage,
     title: 'Askıda bilet',
     description: 'Bir öğrencinin yolculuğuna anonim olarak destek ol. Dayanışma yola çıksın.',
     symbol: 'Dayanışma',

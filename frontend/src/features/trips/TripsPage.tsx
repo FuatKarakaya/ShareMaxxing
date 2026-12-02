@@ -522,7 +522,7 @@ function TripDetail() {
             <div className="flex items-center gap-2 text-accent"><Armchair aria-hidden="true" className="size-4" /><SeatMeter capacity={trip.seatCapacity} occupied={trip.occupiedSeats} /></div>
             <p className="text-sm font-semibold text-ink">{trip.freeSeats} / {trip.seatCapacity} boş koltuk</p>
           </div>
-          {!isDriver && trip.status === 'PUBLISHED' && <SeatActions tripId={trip.id} isFull={trip.isFull} />}
+          {!isDriver && trip.status === 'PUBLISHED' && <SeatActions tripId={trip.id} isFull={trip.isFull} priceMinor={trip.priceMinor} />}
           {isDriver && <p className="text-sm text-muted">Bu yolculuğun sürücüsü sensin.</p>}
           {!isDriver && trip.status !== 'PUBLISHED' && <p className="text-sm text-muted">Bu yolculuk artık rezervasyona açık değil.</p>}
           <p className="flex items-start gap-2 border-t border-line pt-4 text-caption leading-relaxed text-muted">
