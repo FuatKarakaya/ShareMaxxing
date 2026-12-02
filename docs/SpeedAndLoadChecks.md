@@ -81,4 +81,56 @@ measured by the "Search trips" step of the load test.
 
 ## Results on the live site
 
-Not run yet: the live site does not exist yet (WBS-29.1).
+### Speed check — 03.12.2026
+
+PageSpeed Insights (Lighthouse 13.6.0, emulated Moto G Power, slow 4G),
+`https://sharemaxxing-web.onrender.com`, not logged in:
+
+| Page | Performance score | First Contentful Paint | Largest Contentful Paint | Passes (LCP < 5 s) |
+|---|---|---|---|---|
+| `/` | 98 | 1.4 s | 1.4 s | yes |
+| `/yolculuklar` | 100 | 0.9 s | 1.4 s | yes |
+| `/barinma` | 100 | 0.9 s | 1.4 s | yes |
+| `/forum` | 100 | 0.9 s | 1.4 s | yes |
+
+Total Blocking Time was 0 ms and Cumulative Layout Shift 0 on every page.
+
+### Load test
+
+#### Run 1 — 03.12.2026, 00:29: FAILED
+
+100 virtual users, 5 rounds each, 3723 requests in 139.5 s. 223 seats were
+booked and cancelled again; 150 booking attempts got "trip is full".
+
+| Step | Requests | Failed | Median (ms) | 95% under (ms) | Slowest (ms) |
+|---|---|---|---|---|---|
+| Search trips | 500 | 0 | 2548 | 3902 | 5670 |
+| Open trip | 500 | 0 | 3213 | 5955 | 6767 |
+| Book seat | 500 | 124 | 3459 | 4491 | 5989 |
+| My bookings | 500 | 0 | 3889 | 4995 | 5347 |
+| Cancel booking | 223 | 3 | 3529 | 4638 | 5343 |
+| Forum list | 500 | 0 | 2714 | 3683 | 3856 |
+| Forum search | 500 | 0 | 1859 | 2634 | 4369 |
+| Open question | 500 | 0 | 2533 | 3227 | 5061 |
+
+Problems reported by the script:
+
+- 124 bookings and 3 cancellations answered `500 INTERNAL_ERROR`.
+- One booking got `ALREADY_BOOKED` and one seat was still booked at the end.
+  Both come from the failed cancellations: that user still had a booking in
+  the next round.
+- "Open trip" took longer than 5 s for more than 5% of its requests.
+
+No trip ever had more booked seats than its capacity.
+
+**Cause.** The free Render instance is limited to 0.15 CPU, so under this load
+every request waits about 3 s for the CPU. Booking, cancelling and the payment
+steps run in Prisma transactions, and Prisma aborts a transaction that cannot
+start within 2 s or finish within 5 s (error `P2028`, logged on Render as
+`PrismaClientKnownRequestError`). The same run on a laptop passes with every
+step under 20 ms, so the code itself is correct.
+
+**Fix.** `src/lib/prisma.ts` now gives transactions 10 s to start and 20 s to
+finish, and unexpected errors are logged with their Prisma code. The test is
+run again after this change is live. The slow "Open trip" step is a limit of
+the free instance (0.15 CPU); a paid instance (0.5 CPU) would remove it.
