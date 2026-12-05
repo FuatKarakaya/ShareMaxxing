@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarClock, CalendarDays, EyeOff, HandHeart, Hourglass, Inbox, XCircle } from 'lucide-react'
+import { CalendarClock, CalendarDays, CreditCard, EyeOff, HandHeart, Hourglass, Inbox, LockKeyhole, RefreshCw, XCircle } from 'lucide-react'
 import { Alert } from '../../components/ui/Alert'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -15,8 +15,8 @@ import { TicketListSkeleton } from '../trips/TripVisuals'
 import { formatRequestDay, fundingStatusLabel } from './fundingFormat'
 import type { OwnFundingRequest, PoolItem } from './fundingTypes'
 
-// Askıda bilet screens (WBS-12.2), on top of the WBS-12.1 API (docs/FundingRequests.md).
-// Privacy (FR-22, NFR-07): the pool shows only the amount and the request day.
+// Askıda bilet screens (WBS-12.2, WBS-13.2), on top of the WBS-12.1 and WBS-13.1 API (docs/FundingRequests.md).
+// Privacy (FR-22, FR-24, NFR-07): the pool shows only the amount and the request day.
 
 export const MY_REQUESTS_PATH = '/askida-bilet/taleplerim'
 
@@ -152,7 +152,7 @@ export function FundingPool() {
       )}
       {pool.data && pool.data.requests.length > 0 && (
         <ul aria-label="Askıda bilet talepleri" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {pool.data.requests.map(item => <PoolCard key={item.id} item={item} />)}
+          {pool.data.requests.map(item => <PoolCard key={item.id} item={item} onPoolChanged={pool.reload} />)}
         </ul>
       )}
     </section>
@@ -160,7 +160,7 @@ export function FundingPool() {
 }
 
 // Built from the two allowed fields only, so extra fields in a response can never reach the page.
-function PoolCard({ item }: { item: PoolItem }) {
+function PoolCard({ item, onPoolChanged }: { item: PoolItem; onPoolChanged: () => void }) {
   return (
     <li>
       <Card flush className="relative isolate overflow-hidden motion-safe:animate-fade-up">
@@ -172,9 +172,70 @@ function PoolCard({ item }: { item: PoolItem }) {
             <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-accent" />
             Talep tarihi: {formatRequestDay(item.requestedOn)}
           </p>
+          <DonateAction item={item} onPoolChanged={onPoolChanged} />
         </div>
       </Card>
     </li>
+  )
+}
+
+// "Bu talebi destekle" on a pool card (WBS-13.2), with one confirmation step.
+// Starts the donor payment (WBS-13.1) and sends the browser to the payment page.
+// The request ID is used only in the API path; it is never shown.
+function DonateAction({ item, onPoolChanged }: { item: PoolItem; onPoolChanged: () => void }) {
+  const [confirm, setConfirm] = useState(false)
+  const action = useAction()
+  const amount = formatPriceTl(item.amountMinor)
+
+  return (
+    <div className="mt-4 space-y-3">
+      {!confirm ? (
+        <Button className="w-full" aria-label={`Bu talebi destekle (${amount})`} onClick={() => setConfirm(true)}>
+          <HandHeart aria-hidden="true" />
+          Bu talebi destekle
+        </Button>
+      ) : (
+        <div className="rounded-2xl border border-warning-line bg-warning-soft p-4 motion-safe:animate-fade-in">
+          <p className="text-sm font-semibold text-warning-fg">Destek tutarı: {amount}</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink">
+            <li>Kimliğin talep sahibine ve sürücüye gösterilmez. Sen de onları ve yolculuk bilgisini görmezsin.</li>
+            <li>Ödeme tamamlanmazsa kartından ücret alınmaz ve talep havuza geri döner.</li>
+          </ul>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button
+              loading={action.busy}
+              onClick={() => {
+                void action.run(async () => {
+                  const { paymentPageUrl } = await contentRequest<{ paymentId: string; paymentPageUrl: string }>(
+                    `/funding-requests/${encodeURIComponent(item.id)}/fund`,
+                    { method: 'POST' },
+                  )
+                  if (!/^https?:\/\//.test(paymentPageUrl)) throw new Error('Invalid payment page URL')
+                  window.location.assign(paymentPageUrl)
+                })
+              }}
+            >
+              {!action.busy && <CreditCard aria-hidden="true" />}
+              Ödemeye geç
+            </Button>
+            <Button variant="secondary" disabled={action.busy} onClick={() => setConfirm(false)}>Vazgeç</Button>
+          </div>
+          <p className="mt-3 flex items-center gap-1.5 text-caption text-muted">
+            <LockKeyhole aria-hidden="true" className="size-3.5 shrink-0" />
+            Güvenli ödeme sayfasına yönlendirilirsin
+          </p>
+        </div>
+      )}
+      {action.error && (
+        <>
+          <Alert variant="error" title="Ödeme başlatılamadı">{action.error}</Alert>
+          <Button variant="ghost" className="w-full" onClick={onPoolChanged}>
+            <RefreshCw aria-hidden="true" />
+            Havuzu yenile
+          </Button>
+        </>
+      )}
+    </div>
   )
 }
 

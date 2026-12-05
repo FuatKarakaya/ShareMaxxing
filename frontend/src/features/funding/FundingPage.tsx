@@ -1,4 +1,4 @@
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { NavLink, Route, Routes, useMatch } from 'react-router-dom'
 import { HandHeart, LogOut, Users } from 'lucide-react'
 import { PageLayout } from '../../components/layout/PageLayout'
 import { Alert } from '../../components/ui/Alert'
@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button'
 import { cx } from '../../components/ui/cx'
 import { StudentSignIn } from '../content/StudentSignIn'
 import { clearStudentSession, useStudentSession } from '../content/session'
+import { DonationResultPage } from './DonationResultPage'
 import { FundingPool, MyFundingRequests } from './FundingScreens'
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
@@ -26,19 +27,23 @@ function FundingNav() {
   )
 }
 
-// Askıda bilet section (WBS-12.2): the anonymous request pool and the student's own requests.
+// Askıda bilet section (WBS-12.2, WBS-13.2): the anonymous request pool, the student's own requests
+// and the donor's payment result page.
 export function FundingPage() {
   const session = useStudentSession()
+  // The donor's result page also opens without login: the login may expire while the donor is on the payment page.
+  const donationResult = useMatch('/askida-bilet/odeme/sonuc')
   return (
     <PageLayout title="Askıda bilet" description="Bir öğrencinin yolculuğuna anonim olarak destek ol. Dayanışma yola çıksın.">
       {!session ? (
-        <StudentSignIn />
+        donationResult ? <DonationResultPage /> : <StudentSignIn />
       ) : (
         <>
           <FundingNav />
           <Routes>
             <Route index element={<FundingPool />} />
             <Route path="taleplerim" element={<MyFundingRequests />} />
+            <Route path="odeme/sonuc" element={<DonationResultPage />} />
             <Route path="*" element={<Alert variant="error" title="Sayfa bulunamadı" />} />
           </Routes>
         </>
