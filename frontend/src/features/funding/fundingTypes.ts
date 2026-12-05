@@ -24,3 +24,13 @@ export type PoolItem = {
 
 /** OPEN and FUNDING requests are "live": a student may have only one at a time. */
 export const LIVE_STATUSES: FundingStatus[] = ['OPEN', 'FUNDING']
+
+/** The donor's receipt for one donation (WBS-13.1). Only the status and the amount, nothing about the request. */
+export type DonationStatus = 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'REFUNDING' | 'REFUNDED'
+
+export type Donation = {
+  paymentId: string
+  status: DonationStatus
+  amountMinor: number
+  createdAt: string
+}
