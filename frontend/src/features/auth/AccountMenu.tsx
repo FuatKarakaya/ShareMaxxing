@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { ChevronDown, LogIn, LogOut, UserRound } from 'lucide-react'
+import { ChevronDown, LogIn, LogOut, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react'
 import { Avatar } from '../../components/ui/Avatar'
 import { Badge } from '../../components/ui/Badge'
 import { cx } from '../../components/ui/cx'
 import { signOut, useStudentSession } from '../content/session'
-import { ROLE_LABELS } from './roles'
+import { canModerate, isAdmin, ROLE_LABELS } from './roles'
 
 export function AccountMenu({ onNavigate, onOpen }: { onNavigate?: () => void; onOpen?: () => void }) {
   const session = useStudentSession()
@@ -44,6 +44,11 @@ export function AccountMenu({ onNavigate, onOpen }: { onNavigate?: () => void; o
         <span className="max-[419px]:sr-only">Giriş</span>
       </NavLink>
     )
+  }
+
+  const closeAndNavigate = () => {
+    setOpen(false)
+    onNavigate?.()
   }
 
   return (
@@ -96,21 +101,39 @@ export function AccountMenu({ onNavigate, onOpen }: { onNavigate?: () => void; o
             <Link
               to="/profil"
               role="menuitem"
-              onClick={() => {
-                setOpen(false)
-                onNavigate?.()
-              }}
+              onClick={closeAndNavigate}
               className="flex min-h-11 w-full items-center gap-2.5 rounded-control px-3 text-sm font-medium text-ink transition-colors hover:bg-subtle"
             >
               <UserRound aria-hidden="true" className="size-4 text-muted" />
               Profilime git
             </Link>
+            {canModerate(session.user.role) && (
+              <Link
+                to="/moderasyon"
+                role="menuitem"
+                onClick={closeAndNavigate}
+                className="flex min-h-11 w-full items-center gap-2.5 rounded-control px-3 text-sm font-medium text-ink transition-colors hover:bg-subtle"
+              >
+                <ShieldCheck aria-hidden="true" className="size-4 text-accent" />
+                Moderasyon
+              </Link>
+            )}
+            {isAdmin(session.user.role) && (
+              <Link
+                to="/yonetim"
+                role="menuitem"
+                onClick={closeAndNavigate}
+                className="flex min-h-11 w-full items-center gap-2.5 rounded-control px-3 text-sm font-medium text-ink transition-colors hover:bg-subtle"
+              >
+                <SlidersHorizontal aria-hidden="true" className="size-4 text-accent" />
+                Yönetim
+              </Link>
+            )}
             <button
               type="button"
               role="menuitem"
               onClick={() => {
-                setOpen(false)
-                onNavigate?.()
+                closeAndNavigate()
                 signOut()
               }}
               className="flex min-h-11 w-full items-center gap-2.5 rounded-control px-3 text-left text-sm font-medium text-danger-fg transition-colors hover:bg-danger-soft"

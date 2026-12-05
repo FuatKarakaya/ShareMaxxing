@@ -15,7 +15,11 @@ export function AppLayout() {
   }, [])
 
   useEffect(() => {
-    const title = pathname === '/' ? 'Ana sayfa' : sections.find((section) => section.path === pathname || pathname.startsWith(`${section.path}/`))?.title ?? standalonePages.find((page) => page.path === pathname)?.title ?? 'Sayfa bulunamadı'
+    const title = pathname === '/'
+      ? 'Ana sayfa'
+      : sections.find((section) => section.path === pathname || pathname.startsWith(`${section.path}/`))?.title
+        ?? standalonePages.find((page) => page.path === pathname || (page.allowedRoles && pathname.startsWith(`${page.path}/`)))?.title
+        ?? 'Sayfa bulunamadı'
     document.title = `${title} | İTÜ ShareMaxxing`
     if (previousPath.current !== pathname) {
       mainRef.current?.focus()
