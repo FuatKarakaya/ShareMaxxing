@@ -132,5 +132,26 @@ step under 20 ms, so the code itself is correct.
 
 **Fix.** `src/lib/prisma.ts` now gives transactions 10 s to start and 20 s to
 finish, and unexpected errors are logged with their Prisma code. The test is
-run again after this change is live. The slow "Open trip" step is a limit of
-the free instance (0.15 CPU); a paid instance (0.5 CPU) would remove it.
+run again after this change is live.
+
+#### Run 2 — 05.12.2026, after the fix (#110): FAILED on speed only
+
+100 virtual users, 5 rounds each, 3704 requests in 142.1 s. 204 seats were
+booked and cancelled again; 296 booking attempts got "trip is full".
+
+| Step | Requests | Failed | Median (ms) | 95% under (ms) | Slowest (ms) |
+|---|---|---|---|---|---|
+| Search trips | 500 | 0 | 2558 | 3452 | 5338 |
+| Open trip | 500 | 0 | 3058 | 6045 | 7835 |
+| Book seat | 500 | 0 | 4187 | 5244 | 6014 |
+| My bookings | 500 | 0 | 4210 | 5579 | 6294 |
+| Cancel booking | 204 | 0 | 3691 | 4941 | 6626 |
+| Forum list | 500 | 0 | 3041 | 3977 | 4179 |
+| Forum search | 500 | 0 | 1859 | 2756 | 4367 |
+| Open question | 500 | 0 | 2340 | 3310 | 4948 |
+
+No request failed, no trip had more booked seats than its capacity, and no
+seat was left booked. Three steps were still slower than 5 s for more than 5%
+of their requests: "Open trip", "Book seat" and "My bookings". The cause is
+the same CPU limit of the free instance (0.15 CPU). A paid instance (0.5 CPU)
+should bring these steps under 5 s; that is a team decision.
