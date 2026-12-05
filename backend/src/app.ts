@@ -1,4 +1,5 @@
 import express from 'express';
+import { createAdminRouter } from './admin/router';
 import { createHousingRouter } from './housing/router';
 import type { SendVerificationCode } from './auth/verification-mail';
 import { createAuthRouter } from './auth/router';
@@ -32,6 +33,7 @@ export function createApp(sendVerificationCode?: SendVerificationCode, paymentPr
   });
   app.use('/api/reports', createReportRouter());
   app.use('/api/moderation', createModerationRouter());
+  app.use('/api/admin', createAdminRouter());
   app.use('/api/profiles', profilesRouter);
   app.use('/api/forum', createForumRouter());
   app.use('/api/auth', createAuthRouter(sendVerificationCode));
