@@ -40,7 +40,7 @@ Detailed feature notes: [TripBackend.md](TripBackend.md).
 | `GET /api/trips` | Verified `ACTIVE` | Search published future trips by city pair and optional date (`no-store`) | `200 { trips }` |
 | `GET /api/trips/:tripId` | Verified `ACTIVE` | Fetch trip details, seat counts, contact details, and revealed driver ratings (`no-store`) | `200 { trip }` |
 | `PATCH /api/trips/:tripId` | Driver only | Update a published future trip (subject to edit-freeze rules) | `200 { trip }` |
-| `POST /api/trips/:tripId/cancel` | Driver only | Cancel a published future trip, its active bookings, and open/funding askıda bilet requests | `200 { trip }` |
+| `POST /api/trips/:tripId/cancel` | Driver only | Cancel a published future trip, its active bookings, and live (open, funding or funded) askıda bilet requests | `200 { trip }` |
 
 ### `GET /api/cities`
 
@@ -214,6 +214,7 @@ Other backend modules mounted in `backend/src/app.ts` are documented by their fe
 | `/api/bookings` | Bünyamin (`WBS-7.1`) | [BookingBackend.md](BookingBackend.md) |
 | `/api/waitlist` | Bünyamin (`WBS-8.1`) | [Waitlist.md](Waitlist.md) |
 | `/api/payments` | Alperen (`WBS-10.1`, `10.2`, `11.1`, `14.1`) | `backend/src/payments/router.ts` |
+| `/api/funding-requests` | Alperen (`WBS-12.1`, `13.1`) | [FundingRequests.md](FundingRequests.md): requests, the anonymous pool, `POST /:requestId/fund` (donor payment) and `GET /donations/:paymentId` (donor receipt) |
 | `/api/housing` | Fuat (`WBS-18.1`) | [HousingBackend.md](HousingBackend.md) |
 | `/api/forum` | Fuat / Bünyamin (`WBS-19.1`, `21.1`, `23.2`) | [ForumBackend.md](ForumBackend.md) · [ForumSearch.md](ForumSearch.md) · [AiForumSearch.md](AiForumSearch.md) |
 | `/api/reports` | Egemen (`WBS-17.1`) | [UserReports.md](UserReports.md) |

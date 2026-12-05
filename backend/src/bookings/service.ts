@@ -3,11 +3,12 @@ import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
 import { notifyBookingCancelled, notifyBookingCreated } from '../notifications/events';
 import type { PaymentProvider } from '../payments/provider';
+import { settleFundingHolds } from '../funding/holds';
 import { lockPayment, markRefunded, notifyRefund, requestRefund, requireProvider } from '../payments/refunds';
 import { markBooked, refreshWaitlist, seatsOfferedToOthers } from '../waitlist/service';
 
 // A PENDING_PAYMENT booking holds its seat this long while the passenger pays (database plan 4.2).
-const RESERVATION_MINUTES = 15;
+export const RESERVATION_MINUTES = 15;
 
 // These bookings occupy a seat. Same list as the trip_availability view.
 const SEAT_HOLDING: BookingStatus[] = ['PENDING_PAYMENT', 'CONFIRMED', 'COMPLETED'];
@@ -60,12 +61,14 @@ export async function lockTrip(tx: Tx, tripId: string) {
   return tx.trip.findUniqueOrThrow({ where: { id: tripId } });
 }
 
-// Unpaid reservations past their deadline give their seat back.
+// Unpaid reservations past their deadline give their seat back. The caller holds the trip lock.
+// A funded seat whose donor never finished paying gives its request back to the pool (WBS-13.1).
 export async function expireStaleReservations(tx: Tx, tripId: string, now: Date) {
   await tx.booking.updateMany({
     where: { tripId, status: 'PENDING_PAYMENT', reservationExpiresAt: { lte: now } },
     data: { status: 'EXPIRED' },
   });
+  await settleFundingHolds(tx, tripId, now);
 }
 
 export async function createBooking(passengerId: string, tripId: string) {
@@ -142,12 +145,21 @@ export async function listMyBookings(passengerId: string) {
 
 // Marks the booking cancelled, offers the seat to the waitlist and notifies.
 // The caller holds the trip lock.
-async function cancelLockedBooking(tx: Tx, trip: Trip, bookingId: string, passengerId: string, isFundedSeat: boolean, now: Date) {
+async function cancelLockedBooking(tx: Tx, trip: Trip, bookingId: string, passengerId: string, sponsorshipRequestId: string | null, now: Date) {
+  const isFundedSeat = sponsorshipRequestId !== null;
   const cancelled = await tx.booking.update({
     where: { id: bookingId },
     data: { status: 'CANCELLED', cancelledAt: now },
     select: bookingSelect,
   });
+  // A cancelled funded seat ends its request, so the trip is no longer frozen and the
+  // recipient may ask again (WBS-13.1).
+  if (sponsorshipRequestId) {
+    await tx.sponsorshipRequest.updateMany({
+      where: { id: sponsorshipRequestId, status: { in: ['FUNDING', 'FUNDED'] } },
+      data: { status: 'CANCELLED' },
+    });
+  }
   // The freed seat is offered to the first person on the waitlist (UC-07 A1).
   await refreshWaitlist(tx, trip, now);
   await notifyBookingCancelled(tx, {
@@ -184,20 +196,28 @@ export async function cancelBooking(getProvider: () => PaymentProvider, passenge
     if (trip.departureAt <= now) {
       throw new ApiError(409, 'TRIP_ALREADY_STARTED', 'Yolculuk başladıktan sonra rezervasyon iptal edilemez.');
     }
+    // A donor is paying for this seat right now. Its hold ends within minutes either way.
+    if (booking.status === 'PENDING_PAYMENT' && booking.sponsorshipRequestId !== null) {
+      throw new ApiError(
+        409,
+        'FUNDING_IN_PROGRESS',
+        'Bu koltuk için askıda bilet ödemesi sürüyor. Lütfen birkaç dakika sonra tekrar deneyin.',
+      );
+    }
     const held = booking.status === 'CONFIRMED'
       ? await tx.payment.findFirst({ where: { bookingId, status: 'HELD' } })
       : null;
     if (!held) {
       // No money is held (unpaid reservation): cancel right away.
-      const row = await cancelLockedBooking(tx, trip, bookingId, passengerId, booking.sponsorshipRequestId !== null, now);
+      const row = await cancelLockedBooking(tx, trip, bookingId, passengerId, booking.sponsorshipRequestId, now);
       return { kind: 'done', row } as const;
     }
     // Nothing is written yet: the refund must succeed first.
-    return { kind: 'refund', held, tripId: owned.tripId, isFundedSeat: booking.sponsorshipRequestId !== null } as const;
+    return { kind: 'refund', held, tripId: owned.tripId, sponsorshipRequestId: booking.sponsorshipRequestId } as const;
   });
   if (step.kind === 'done') return toBookingResponse(step.row);
 
-  const { held, tripId, isFundedSeat } = step;
+  const { held, tripId, sponsorshipRequestId } = step;
   const result = await requestRefund(requireProvider(getProvider), held);
   if (!result.ok) {
     // A concurrent cancel may have refunded it already: then this one succeeded too.
@@ -215,7 +235,7 @@ export async function cancelBooking(getProvider: () => PaymentProvider, passenge
     const booking = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { status: true } });
     // The money is already back, so the departure time is not checked again here.
     const cancelled = booking.status === 'CONFIRMED'
-      ? await cancelLockedBooking(tx, trip, bookingId, passengerId, isFundedSeat, now)
+      ? await cancelLockedBooking(tx, trip, bookingId, passengerId, sponsorshipRequestId, now)
       : await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: bookingSelect });
     if (refunded) await notifyRefund(tx, payment);
     return cancelled;

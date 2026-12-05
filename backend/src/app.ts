@@ -41,7 +41,7 @@ export function createApp(sendVerificationCode?: SendVerificationCode, paymentPr
   app.use('/api/trips', createTripRouter(getPaymentProvider));
   app.use('/api/housing', createHousingRouter());
   app.use('/api/waitlist', createWaitlistRouter());
-  app.use('/api/funding-requests', createFundingRouter());
+  app.use('/api/funding-requests', createFundingRouter(getPaymentProvider));
   app.use('/api/notifications', createNotificationRouter());
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Adres bulunamadı.' } });

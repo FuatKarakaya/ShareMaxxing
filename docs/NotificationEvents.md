@@ -10,11 +10,12 @@ All backend business events emit persisted in-app notifications through `backend
 | Booking cancelled by passenger (`cancelBooking`) | `backend/src/bookings/service.ts` | Passenger (always) & driver (only if not a funded seat) | `CANCELLATION` | `/yolculuklar/rezervasyonlarim` / `/yolculuklar/:tripId` |
 | Trip cancelled by driver (`cancelTrip`) | `backend/src/trips/service.ts` | All affected `PENDING_PAYMENT` / `CONFIRMED` passengers | `CANCELLATION` | `/yolculuklar/rezervasyonlarim` |
 | Payment held & seat confirmed (`handleCheckoutCallback`) | `backend/src/payments/service.ts` | Passenger (`PAYMENT`) & driver (`BOOKING`) for regular seats | `PAYMENT` / `BOOKING` | `/yolculuklar/rezervasyonlarim` / `/yolculuklar/:tripId` |
-| Late payment after expiry/cancellation (`handleCheckoutCallback`) | `backend/src/payments/service.ts` | Passenger | `PAYMENT` | `/yolculuklar/rezervasyonlarim` |
+| Late payment after expiry/cancellation (`handleCheckoutCallback`) | `backend/src/payments/service.ts` | Passenger; for a funded seat only the donor (`notifyDonationLateExpired`, anonymous) | `PAYMENT` / `FUNDING` | `/yolculuklar/rezervasyonlarim` / `/askida-bilet` |
 | Askıda bilet seat funded (`handleCheckoutCallback` + `notifyAskidaBiletFunded`) | `backend/src/payments/service.ts`, `backend/src/notifications/events.ts` | Passenger & optional donor (anonymous, no trip/route/identity metadata) | `FUNDING` | `/yolculuklar/rezervasyonlarim` / `/askida-bilet` |
 | Waitlist seat offered (`refreshWaitlist`) | `backend/src/waitlist/service.ts` | Offered waitlist student | `BOOKING` | `/yolculuklar/:tripId` |
 | Forum reply (`createAnswer`) | `backend/src/forum/service.ts` | Question author | `FORUM_REPLY` | `/forum/...` |
 | Payment released / refunded (`notifyPaymentReleased`, `notifyPaymentRefunded`) | `backend/src/notifications/events.ts` | Driver / passenger | `PAYMENT` | `/yolculuklar/:tripId` / `/yolculuklar/rezervasyonlarim` |
+| Donor payment refunded (`notifyRefund` → `notifyDonationRefunded`) | `backend/src/payments/refunds.ts` | Donor only (anonymous; the recipient is not told) | `FUNDING` | `/askida-bilet` |
 | Moderation decision (`notifyModerationAction`) | `backend/src/notifications/events.ts` | Content owner / affected user | `MODERATION` | Target screen or `null` |
 | 24h ride-end confirmation reminder (`sendDueRideEndReminders`) | `backend/src/notifications/events.ts` + `backend/scripts/send-ride-reminders.ts` | Driver & `CONFIRMED` passengers of `PUBLISHED` trips past `departureAt + 24h` | `RIDE_REMINDER` | `/yolculuklar/benim` / `/yolculuklar/rezervasyonlarim` |
 

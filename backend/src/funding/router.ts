@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import { authenticate } from '../auth/middleware';
 import { ApiError } from '../lib/errors';
+import type { PaymentProvider } from '../payments/provider';
+import { requireProvider } from '../payments/refunds';
+import { clientIp } from '../payments/router';
+import { fundRequest, getDonation } from './donations';
 import { cancelFundingRequest, createFundingRequest, listFundingPool, listMyFundingRequests } from './service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -12,8 +16,8 @@ function uuid(value: unknown, field: string): string {
   return value.toLowerCase();
 }
 
-// Askıda bilet requests (WBS-12.1). Donor payment is WBS-13.1.
-export function createFundingRouter(): Router {
+// Askıda bilet requests (WBS-12.1) and anonymous donor payment (WBS-13.1).
+export function createFundingRouter(getProvider: () => PaymentProvider): Router {
   const router = Router();
   router.use(authenticate, (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
@@ -37,6 +41,25 @@ export function createFundingRouter(): Router {
   router.post('/:requestId/cancel', async (req, res, next) => {
     try {
       res.json({ request: await cancelFundingRequest(res.locals.user.id, uuid(req.params.requestId, 'requestId')) });
+    } catch (error) { next(error); }
+  });
+
+  // A donor pays for a request from the pool. The frontend redirects to paymentPageUrl.
+  router.post('/:requestId/fund', async (req, res, next) => {
+    try {
+      const requestId = uuid(req.params.requestId, 'requestId');
+      const result = await fundRequest(requireProvider(getProvider), res.locals.user.id, requestId, {
+        ip: clientIp(req),
+        apiOrigin: `${req.protocol}://${req.get('host')}`,
+      });
+      res.status(201).json(result);
+    } catch (error) { next(error); }
+  });
+
+  // The donor's own receipt: status and amount only.
+  router.get('/donations/:paymentId', async (req, res, next) => {
+    try {
+      res.json({ donation: await getDonation(res.locals.user.id, uuid(req.params.paymentId, 'paymentId')) });
     } catch (error) { next(error); }
   });
 

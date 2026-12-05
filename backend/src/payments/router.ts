@@ -10,17 +10,24 @@ import { startCheckout } from './service';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FAKE_TOKEN = /^fake-token-[0-9a-f-]{36}$/;
 
-// The frontend page that shows the payment result (WBS-10.3).
+// The frontend page that shows the payment result (WBS-10.3). A donor's askıda bilet payment
+// goes to the donor's own page (WBS-13.1, WBS-13.2) with the payment ID only: the booking
+// belongs to the recipient and must never reach the donor (NFR-07).
 function resultUrl(outcome: CallbackOutcome) {
-  const url = new URL('/yolculuklar/odeme/sonuc', process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173');
-  if (outcome.bookingId) url.searchParams.set('bookingId', outcome.bookingId);
+  const origin = process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173';
+  const url = new URL(outcome.funded ? '/askida-bilet/odeme/sonuc' : '/yolculuklar/odeme/sonuc', origin);
+  if (outcome.funded) {
+    if (outcome.paymentId) url.searchParams.set('paymentId', outcome.paymentId);
+  } else if (outcome.bookingId) {
+    url.searchParams.set('bookingId', outcome.bookingId);
+  }
   url.searchParams.set('status', outcome.status);
   if (outcome.code) url.searchParams.set('code', outcome.code);
   return url.toString();
 }
 
 // iyzico expects a plain IPv4 address.
-function clientIp(req: Request) {
+export function clientIp(req: Request) {
   const ip = (req.ip ?? '').replace(/^::ffff:/, '');
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) ? ip : '127.0.0.1';
 }
@@ -31,7 +38,9 @@ export function createPaymentRouter(getProvider: () => PaymentProvider): Router 
   const provider = () => requireProvider(getProvider);
 
   async function callback(paymentId: string, token: string | undefined) {
-    if (!UUID.test(paymentId)) return { bookingId: null, status: 'failed', code: 'PAYMENT_NOT_FOUND' } as const;
+    if (!UUID.test(paymentId)) {
+      return { bookingId: null, paymentId: null, funded: false, status: 'failed', code: 'PAYMENT_NOT_FOUND' } as const;
+    }
     try {
       const outcome = await handleCheckoutCallback(provider(), paymentId.toLowerCase(), token);
       if (outcome.status === 'expired') {
@@ -44,7 +53,7 @@ export function createPaymentRouter(getProvider: () => PaymentProvider): Router 
       return outcome;
     } catch (error) {
       console.error('Payment callback failed:', error instanceof Error ? error.name : 'UnknownError');
-      return { bookingId: null, status: 'pending', code: 'CALLBACK_ERROR' } as const;
+      return { bookingId: null, paymentId: null, funded: false, status: 'pending', code: 'CALLBACK_ERROR' } as const;
     }
   }
 

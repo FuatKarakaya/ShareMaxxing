@@ -288,7 +288,9 @@ model Booking {
   tripId               String        @map("trip_id") @db.Uuid
   passengerId          String        @map("passenger_id") @db.Uuid
   // Set only for funded seats (askıda bilet). Never show such a booking to the driver.
-  sponsorshipRequestId String?       @unique @map("sponsorship_request_id") @db.Uuid
+  // A request may have several bookings over time (failed donor attempts end EXPIRED), but
+  // only one live booking: one_live_funded_booking (partial unique), raw SQL migration.
+  sponsorshipRequestId String?       @map("sponsorship_request_id") @db.Uuid
   priceMinor           BigInt        @map("price_minor")
   status               BookingStatus @default(PENDING_PAYMENT)
   reservationExpiresAt DateTime      @map("reservation_expires_at") @db.Timestamptz(6)
@@ -343,9 +345,10 @@ model SponsorshipRequest {
   createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  recipient User     @relation(fields: [recipientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  booking   Booking?
+  trip      Trip      @relation(fields: [tripId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  recipient User      @relation(fields: [recipientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  // At most one of these is live (see Booking.sponsorshipRequestId).
+  bookings  Booking[]
 
   // one_live_funding_request (partial unique) and funding_pool_idx (partial): raw SQL, migration 2.
   @@index([recipientId], map: "funding_recipient_idx")

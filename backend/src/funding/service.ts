@@ -1,8 +1,9 @@
-import { Prisma, type BookingStatus, type SponsorshipStatus } from '@prisma/client';
+import { Prisma, type SponsorshipStatus } from '@prisma/client';
 import { expireStaleReservations, lockTrip } from '../bookings/service';
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
 import { refreshWaitlist, seatsOfferedToOthers } from '../waitlist/service';
+import { isLiveFundedBooking, SEAT_HOLDING } from './holds';
 
 // Askıda bilet requests (WBS-12.1, docs/FundingRequests.md).
 // A request holds no seat. Unpaid requests expire at the trip's departure.
@@ -11,8 +12,6 @@ import { refreshWaitlist, seatsOfferedToOthers } from '../waitlist/service';
 
 type Tx = Prisma.TransactionClient;
 
-// These bookings occupy a seat. Same list as the trip_availability view.
-const SEAT_HOLDING: BookingStatus[] = ['PENDING_PAYMENT', 'CONFIRMED', 'COMPLETED'];
 // A student may have only one of these at a time, across all trips.
 const LIVE: SponsorshipStatus[] = ['OPEN', 'FUNDING'];
 const POOL_LIMIT = 100;
@@ -31,15 +30,27 @@ const ownRequestSelect = {
       destinationCity: { select: { code: true, name: true } },
     },
   },
+  // Only read to work out the status. Never sent to the client.
+  bookings: {
+    where: { status: { in: SEAT_HOLDING } },
+    select: { status: true, reservationExpiresAt: true },
+  },
 } satisfies Prisma.SponsorshipRequestSelect;
 
 type OwnRequestRow = Prisma.SponsorshipRequestGetPayload<{ select: typeof ownRequestSelect }>;
 
+// A FUNDING request whose donor never finished paying is given back to the pool under the
+// trip lock (funding/holds.ts). Until that happens, it is shown as it will be.
+function currentStatus(row: Pick<OwnRequestRow, 'status' | 'expiresAt' | 'bookings'>, now: Date): SponsorshipStatus {
+  if (row.status !== 'FUNDING' || row.bookings.some(booking => isLiveFundedBooking(booking, now))) return row.status;
+  return row.expiresAt > now ? 'OPEN' : 'EXPIRED';
+}
+
 // The requester's own view. It never has donor or payment fields.
-function toOwnRequest(row: OwnRequestRow) {
+function toOwnRequest(row: OwnRequestRow, now = new Date()) {
   return {
     id: row.id,
-    status: row.status,
+    status: currentStatus(row, now),
     amountMinor: Number(row.amountMinor),
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,
@@ -47,10 +58,28 @@ function toOwnRequest(row: OwnRequestRow) {
   };
 }
 
-// Unpaid OPEN requests past the trip's departure become EXPIRED.
+// Unpaid requests past the trip's departure become EXPIRED: OPEN ones, and FUNDING ones whose
+// donor never finished paying. Safe without the trip lock: after departure nobody can fund.
 export async function expireStaleRequests(db: Tx | typeof prisma, where: Prisma.SponsorshipRequestWhereInput, now = new Date()) {
   await db.sponsorshipRequest.updateMany({
-    where: { ...where, status: 'OPEN', expiresAt: { lte: now } },
+    where: {
+      ...where,
+      expiresAt: { lte: now },
+      OR: [
+        { status: 'OPEN' },
+        {
+          status: 'FUNDING',
+          bookings: {
+            none: {
+              OR: [
+                { status: { in: ['CONFIRMED', 'COMPLETED'] } },
+                { status: 'PENDING_PAYMENT', reservationExpiresAt: { gt: now } },
+              ],
+            },
+          },
+        },
+      ],
+    },
     data: { status: 'EXPIRED' },
   });
 }
@@ -115,6 +144,8 @@ export async function cancelFundingRequest(recipientId: string, requestId: strin
     if (!owned) throw new ApiError(404, 'FUNDING_REQUEST_NOT_FOUND', 'Askıda bilet talebi bulunamadı.');
     // Lock order: trip first, then the request.
     await lockTrip(tx, owned.tripId);
+    // A donor payment that never finished gives the request back as OPEN, so it can be cancelled.
+    await expireStaleReservations(tx, owned.tripId, new Date());
     await tx.$queryRaw`SELECT id FROM sponsorship_requests WHERE id = ${requestId}::uuid FOR UPDATE`;
     await expireStaleRequests(tx, { id: requestId });
     const current = await tx.sponsorshipRequest.findUniqueOrThrow({ where: { id: requestId }, select: { status: true } });
@@ -138,13 +169,16 @@ export async function listMyFundingRequests(recipientId: string) {
     orderBy: { createdAt: 'desc' },
     select: ownRequestSelect,
   });
-  return rows.map(toOwnRequest);
+  const now = new Date();
+  return rows.map(row => toOwnRequest(row, now));
 }
 
 type PoolRow = { id: string; amount_minor: bigint; requested_on: string };
 
 // The anonymous pool (FR-22). Only OPEN, unexpired requests on a published future trip
-// that has a free seat right now. The viewer's own requests are left out.
+// that has a free seat right now. A FUNDING request whose donor never finished paying counts
+// as OPEN (funding/holds.ts). The viewer's own requests, and requests on trips the viewer
+// drives, are left out: a driver must not fund, or learn of, a seat on their own trip.
 export async function listFundingPool(viewerId: string) {
   await expireStaleRequests(prisma, {});
   const rows = await prisma.$queryRaw<PoolRow[]>`
@@ -152,9 +186,14 @@ export async function listFundingPool(viewerId: string) {
            to_char(r.created_at AT TIME ZONE 'Europe/Istanbul', 'YYYY-MM-DD') AS requested_on
     FROM sponsorship_requests r
     JOIN trips t ON t.id = r.trip_id
-    WHERE r.status = 'OPEN'
+    WHERE (r.status = 'OPEN' OR (r.status = 'FUNDING' AND NOT EXISTS (
+            SELECT 1 FROM bookings fb
+            WHERE fb.sponsorship_request_id = r.id
+              AND (fb.status IN ('CONFIRMED', 'COMPLETED')
+                   OR (fb.status = 'PENDING_PAYMENT' AND fb.reservation_expires_at > now())))))
       AND r.expires_at > now()
       AND r.recipient_id <> ${viewerId}::uuid
+      AND t.driver_id <> ${viewerId}::uuid
       AND t.status = 'PUBLISHED'
       AND t.departure_at > now()
       AND t.seat_capacity > (
