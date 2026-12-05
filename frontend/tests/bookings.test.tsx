@@ -230,6 +230,20 @@ test('cancels a booking only after confirmation', async () => {
   expect(cancel?.headers.get('Authorization')).toBe('Bearer test-token')
 })
 
+test('hides the "seat reserved" banner once the new booking is cancelled', async () => {
+  const user = userEvent.setup()
+  open('/yolculuklar/trip-open')
+
+  await user.click(await screen.findByRole('button', { name: 'Rezervasyon yap' }))
+  expect(await screen.findByText('Koltuğunuz ayrıldı')).toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Rezervasyonu iptal et' }))
+  await user.click(screen.getByRole('button', { name: 'İptali onayla' }))
+
+  expect(await screen.findByText('İptal edildi')).toBeInTheDocument()
+  expect(screen.queryByText('Koltuğunuz ayrıldı')).not.toBeInTheDocument()
+})
+
 test('shows the server message when a booking cannot be cancelled', async () => {
   bookings = [confirmedBooking]
   cancelError = { status: 409, code: 'TRIP_ALREADY_STARTED', message: 'Yolculuk başladıktan sonra rezervasyon iptal edilemez.' }
