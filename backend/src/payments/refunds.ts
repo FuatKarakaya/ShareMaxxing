@@ -2,7 +2,7 @@ import type { Payment, Prisma } from '@prisma/client';
 import { lockTrip } from '../bookings/service';
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
-import { notifyPaymentRefunded } from '../notifications/events';
+import { notifyDonationRefunded, notifyPaymentRefunded } from '../notifications/events';
 import { recordLedgerEvent } from './ledger';
 import type { PaymentProvider, RefundResult } from './provider';
 
@@ -71,17 +71,22 @@ export async function markRefunded(tx: Tx, payment: Payment, providerRefundId: s
 }
 
 // Tells the payer their money came back. A funded seat (askıda bilet) is paid by the
-// donor: the recipient gets no refund message, and the donor stays anonymous.
+// donor: the donor gets a notice with no route or trip, the recipient gets no refund
+// message, and the donor stays anonymous.
 export async function notifyRefund(tx: Tx, payment: Payment) {
   const booking = await tx.booking.findUniqueOrThrow({
     where: { id: payment.bookingId },
     select: {
       passengerId: true,
       tripId: true,
+      sponsorshipRequestId: true,
       trip: { select: { originCity: { select: { name: true } }, destinationCity: { select: { name: true } } } },
     },
   });
-  if (booking.passengerId !== payment.payerId) return;
+  if (booking.passengerId !== payment.payerId) {
+    if (booking.sponsorshipRequestId !== null) await notifyDonationRefunded(tx, { donorId: payment.payerId });
+    return;
+  }
   await notifyPaymentRefunded(tx, {
     paymentId: payment.id,
     bookingId: payment.bookingId,

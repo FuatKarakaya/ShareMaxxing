@@ -1,14 +1,37 @@
 import { randomUUID } from 'node:crypto';
 import { expireStaleReservations, lockTrip } from '../bookings/service';
 import { ApiError } from '../lib/errors';
+import { releaseFundingHold } from '../funding/holds';
 import { prisma } from '../lib/prisma';
-import { notifyAskidaBiletFunded, notifyPaymentHeld, notifyPaymentLateExpired } from '../notifications/events';
+import {
+  notifyAskidaBiletFunded, notifyDonationLateExpired, notifyPaymentHeld, notifyPaymentLateExpired,
+} from '../notifications/events';
 import { recordLedgerEvent } from './ledger';
 import type { CheckoutResult, PaymentProvider } from './provider';
 import { lockPayment } from './refunds';
 
 // Pay and hold (WBS-10.1) with iyzico's hosted Checkout Form.
-// Lock order everywhere: trip row first (same rule as bookings), then the payment row.
+// Lock order everywhere: trip row first (same rule as bookings), then the askıda bilet
+// request (funded seats only), then the payment row.
+
+export type PaymentPageRequest = { ip: string; apiOrigin: string };
+
+// Asks the provider for the hosted payment page of one payment attempt. Never called inside
+// a transaction: no row lock is held across the network.
+export function openPaymentPage(
+  provider: PaymentProvider,
+  payment: { id: string; bookingId: string; payerId: string; amountMinor: bigint },
+  request: PaymentPageRequest,
+) {
+  return provider.startCheckout({
+    paymentId: payment.id,
+    bookingId: payment.bookingId,
+    amountMinor: payment.amountMinor,
+    buyerId: payment.payerId,
+    ip: request.ip,
+    callbackUrl: `${request.apiOrigin}/api/payments/callback/${payment.id}`,
+  });
+}
 
 // Starts (or restarts) the payment of the caller's own PENDING_PAYMENT booking and
 // returns the iyzico page the browser should be sent to.
@@ -16,7 +39,7 @@ export async function startCheckout(
   provider: PaymentProvider,
   passengerId: string,
   bookingId: string,
-  request: { ip: string; apiOrigin: string },
+  request: PaymentPageRequest,
 ) {
   const { payment, created } = await prisma.$transaction(async tx => {
     const owned = await tx.booking.findFirst({ where: { id: bookingId, passengerId }, select: { tripId: true } });
@@ -25,6 +48,10 @@ export async function startCheckout(
     await lockTrip(tx, owned.tripId);
     await expireStaleReservations(tx, owned.tripId, new Date());
     const booking = await tx.booking.findUniqueOrThrow({ where: { id: bookingId } });
+    // A funded seat (askıda bilet) is paid only by its donor, through the funding flow (WBS-13.1).
+    if (booking.sponsorshipRequestId !== null) {
+      throw new ApiError(409, 'BOOKING_NOT_PAYABLE', 'Bu rezervasyon için ödeme yapılamaz.');
+    }
     if (booking.status === 'EXPIRED') {
       throw new ApiError(409, 'RESERVATION_EXPIRED', 'Rezervasyon süresi doldu. Lütfen yeniden rezervasyon yapın.');
     }
@@ -56,14 +83,7 @@ export async function startCheckout(
   });
 
   // The provider call happens after commit: never hold row locks across the network.
-  const result = await provider.startCheckout({
-    paymentId: payment.id,
-    bookingId,
-    amountMinor: payment.amountMinor,
-    buyerId: passengerId,
-    ip: request.ip,
-    callbackUrl: `${request.apiOrigin}/api/payments/callback/${payment.id}`,
-  });
+  const result = await openPaymentPage(provider, payment, request);
   if (!result.ok) {
     // Nothing was collected for a new attempt, so it can be closed. A reused attempt
     // stays PENDING: an earlier payment page for it may still complete.
@@ -80,6 +100,9 @@ export async function startCheckout(
 
 export type CallbackOutcome = {
   bookingId: string | null;
+  paymentId: string | null;
+  // A donor's askıda bilet payment. The donor must never be shown the booking (WBS-13.1).
+  funded: boolean;
   status: 'success' | 'failed' | 'pending' | 'expired';
   code?: string;
 };
@@ -93,11 +116,15 @@ export async function handleCheckoutCallback(
 ): Promise<CallbackOutcome> {
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },
-    select: { bookingId: true, amountMinor: true, booking: { select: { tripId: true } } },
+    select: { bookingId: true, amountMinor: true, booking: { select: { tripId: true, sponsorshipRequestId: true } } },
   });
-  if (!payment) return { bookingId: null, status: 'failed', code: 'PAYMENT_NOT_FOUND' };
+  if (!payment) return { bookingId: null, paymentId: null, funded: false, status: 'failed', code: 'PAYMENT_NOT_FOUND' };
   const { bookingId } = payment;
-  if (!token) return { bookingId, status: 'failed', code: 'MISSING_TOKEN' };
+  const { tripId, sponsorshipRequestId } = payment.booking;
+  const funded = sponsorshipRequestId !== null;
+  const outcome = (status: CallbackOutcome['status'], code?: string): CallbackOutcome =>
+    ({ bookingId, paymentId, funded, status, ...(code ? { code } : {}) });
+  if (!token) return outcome('failed', 'MISSING_TOKEN');
 
   const result: CheckoutResult = await provider.getCheckoutResult(token);
   if (result.ok && (
@@ -106,34 +133,40 @@ export async function handleCheckoutCallback(
   )) {
     // Not this payment's result (or a changed amount). Leave this payment untouched.
     console.error('Payment callback result does not match the payment attempt.', { paymentId });
-    return { bookingId, status: 'failed', code: 'RESULT_MISMATCH' };
+    return outcome('failed', 'RESULT_MISMATCH');
   }
 
   return prisma.$transaction(async tx => {
-    await lockTrip(tx, payment.booking.tripId);
+    await lockTrip(tx, tripId);
+    if (sponsorshipRequestId) {
+      await tx.$queryRaw`SELECT id FROM sponsorship_requests WHERE id = ${sponsorshipRequestId}::uuid FOR UPDATE`;
+    }
     const current = await lockPayment(tx, paymentId);
+    const now = new Date();
 
     if (current.status === 'HELD' || current.status === 'RELEASED' || current.status === 'REFUNDED') {
       // Duplicate or late callback: already processed, change nothing.
       const booking = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { status: true } });
-      return { bookingId, status: booking.status === 'CONFIRMED' || booking.status === 'COMPLETED' ? 'success' : 'expired' };
+      return outcome(booking.status === 'CONFIRMED' || booking.status === 'COMPLETED' ? 'success' : 'expired');
     }
 
     if (!result.ok) {
-      if (result.uncertain) return { bookingId, status: 'pending', code: result.failureCode };
+      if (result.uncertain) return outcome('pending', result.failureCode);
       if (current.status === 'PENDING' || current.status === 'CREATED') {
         await tx.payment.update({ where: { id: paymentId }, data: { status: 'FAILED', failureCode: result.failureCode } });
       }
-      return { bookingId, status: 'failed', code: result.failureCode };
+      // A declined donor payment gives the request back to the pool at once (UC-12 E1).
+      // An ordinary booking keeps its hold, so the passenger can try again.
+      if (funded) await releaseFundingHold(tx, tripId, bookingId, now);
+      return outcome('failed', result.failureCode);
     }
 
     if (current.status === 'FAILED') {
       // Money was collected for an attempt we already closed. Needs a manual check.
       console.error('Successful payment result for a FAILED payment attempt.', { paymentId });
-      return { bookingId, status: 'failed', code: 'PAYMENT_ALREADY_FAILED' };
+      return outcome('failed', 'PAYMENT_ALREADY_FAILED');
     }
 
-    const now = new Date();
     await tx.payment.update({
       where: { id: paymentId },
       data: {
@@ -147,13 +180,13 @@ export async function handleCheckoutCallback(
     await recordLedgerEvent(tx, paymentId, 'PAYMENT', current.amountMinor);
     await recordLedgerEvent(tx, paymentId, 'HOLD', current.amountMinor);
 
-    await expireStaleReservations(tx, payment.booking.tripId, now);
+    // Also gives a funded request back to the pool if its hold ran out (WBS-13.1).
+    await expireStaleReservations(tx, tripId, now);
     const booking = await tx.booking.findUniqueOrThrow({
       where: { id: bookingId },
       select: {
         status: true,
         passengerId: true,
-        sponsorshipRequestId: true,
         trip: {
           select: {
             id: true,
@@ -168,14 +201,19 @@ export async function handleCheckoutCallback(
       // Paid after the reservation expired or was cancelled: the seat is not confirmed.
       // The HELD payment is now owed back: the callback route refunds it after this
       // commit, and the refund sweep retries it if that fails (WBS-11.1).
-      await notifyPaymentLateExpired(tx, {
-        paymentId,
-        bookingId,
-        passengerId: booking.passengerId,
-        originCityName: booking.trip.originCity.name,
-        destinationCityName: booking.trip.destinationCity.name,
-      });
-      return { bookingId, status: 'expired' };
+      if (funded) {
+        // Only the donor paid, so only the donor is told, without the route (NFR-07).
+        await notifyDonationLateExpired(tx, { donorId: current.payerId });
+      } else {
+        await notifyPaymentLateExpired(tx, {
+          paymentId,
+          bookingId,
+          passengerId: booking.passengerId,
+          originCityName: booking.trip.originCity.name,
+          destinationCityName: booking.trip.destinationCity.name,
+        });
+      }
+      return outcome('expired');
     }
     await tx.booking.update({ where: { id: bookingId }, data: { status: 'CONFIRMED' } });
     await notifyPaymentHeld(tx, {
@@ -186,14 +224,19 @@ export async function handleCheckoutCallback(
       driverId: booking.trip.driverId,
       originCityName: booking.trip.originCity.name,
       destinationCityName: booking.trip.destinationCity.name,
-      isFundedSeat: booking.sponsorshipRequestId !== null,
+      isFundedSeat: funded,
     });
-    if (booking.sponsorshipRequestId !== null) {
+    if (sponsorshipRequestId) {
+      // OPEN → FUNDING → FUNDED (WBS-13.1). A live booking means the request is FUNDING.
+      await tx.sponsorshipRequest.updateMany({
+        where: { id: sponsorshipRequestId, status: 'FUNDING' },
+        data: { status: 'FUNDED' },
+      });
       await notifyAskidaBiletFunded(tx, {
         passengerId: booking.passengerId,
         donorId: current.payerId !== booking.passengerId ? current.payerId : null,
       });
     }
-    return { bookingId, status: 'success' };
+    return outcome('success');
   });
 }

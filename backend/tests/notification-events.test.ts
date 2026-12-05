@@ -3,8 +3,8 @@ import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
 import { issueAccessToken } from '../src/lib/tokens';
+import { fundRequest } from '../src/funding/donations';
 import {
-  notifyAskidaBiletFunded,
   notifyModerationAction,
   notifyPaymentRefunded,
   notifyPaymentReleased,
@@ -130,6 +130,8 @@ afterAll(async () => {
         ...users,
         bookings: { none: {} },
         trips: { none: {} },
+        // A donor pays for someone else's booking (WBS-13.1): keep the payer of a ledger row.
+        payments: { none: {} },
       },
     });
   } finally {
@@ -321,25 +323,28 @@ test('emits payment HELD, late-expired, and anonymous askıda bilet FUNDING noti
       expiresAt: futureDate(40),
     },
   });
-  const book3 = await prisma.booking.create({
-    data: {
-      tripId: fundedTrip.id,
-      passengerId: passenger.id,
-      sponsorshipRequestId: sponsorReq.id,
-      priceMinor: 22000n,
-      status: 'PENDING_PAYMENT',
-      reservationExpiresAt: futureDate(1),
-    },
+  // The donor pays through the funding flow (WBS-13.1); the callback sends both notices.
+  let fundedBookingId = '';
+  const provider3 = makeSuccessProvider('', 22000n);
+  const startFunded = provider3.startCheckout.bind(provider3);
+  provider3.startCheckout = async checkoutRequest => {
+    fundedBookingId = checkoutRequest.bookingId;
+    return startFunded(checkoutRequest);
+  };
+  provider3.getCheckoutResult = async () => ({
+    ok: true,
+    basketId: fundedBookingId,
+    paidAmountMinor: 22000n,
+    providerPaymentId: `pay-${randomUUID()}`,
+    providerTransactionId: `tx-${randomUUID()}`,
   });
-  const provider3 = makeSuccessProvider(book3.id, 22000n);
-  const checkout3 = await startCheckout(provider3, passenger.id, book3.id, {
+  const checkout3 = await fundRequest(provider3, donor.id, sponsorReq.id, {
     ip: '127.0.0.1',
     apiOrigin: 'http://localhost:3001',
   });
   const cb3 = await handleCheckoutCallback(provider3, checkout3.paymentId, 'tok-funded');
   expect(cb3.status).toBe('success');
-
-  await notifyAskidaBiletFunded(prisma, { passengerId: passenger.id, donorId: donor.id });
+  expect(cb3.funded).toBe(true);
   const fundingPassengerNotes = await listNotifications(passenger.token);
   const fundingDonorNotes = await listNotifications(donor.token);
   expect(fundingPassengerNotes.some(n => n.kind === 'FUNDING' && n.link === '/yolculuklar/rezervasyonlarim')).toBe(true);

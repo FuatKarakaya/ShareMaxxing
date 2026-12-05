@@ -1,6 +1,7 @@
 import { Prisma, type BookingStatus, type SponsorshipStatus } from '@prisma/client';
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
+import { settleFundingHolds } from '../funding/holds';
 import { notifyFundingRequestsCancelled, notifyTripCancelled } from '../notifications/events';
 import type { PaymentProvider } from '../payments/provider';
 import { refundOwedPayment } from '../payments/refunds';
@@ -71,6 +72,8 @@ async function expireStaleHoldsAndRequests(tx: Tx, tripId: string, now: Date) {
     where: { tripId, status: 'PENDING_PAYMENT', reservationExpiresAt: { lte: now } },
     data: { status: 'EXPIRED' },
   });
+  // A donor payment that never finished gives its request back (WBS-13.1).
+  await settleFundingHolds(tx, tripId, now);
   await tx.sponsorshipRequest.updateMany({
     where: { tripId, status: 'OPEN', expiresAt: { lte: now } },
     data: { status: 'EXPIRED' },
@@ -225,13 +228,15 @@ export async function cancelTrip(getProvider: () => PaymentProvider, driverId: s
       select: { recipientId: true },
     });
 
-    // Cancel all active passenger bookings and open/funding askıda bilet requests on this trip (FR-09).
+    // Cancel all active passenger bookings and live askıda bilet requests on this trip (FR-09).
+    // A FUNDED request ends too: its booking is cancelled and the donor is refunded below.
+    // Its recipient is told through the passenger notice, so closedRequests leaves it out.
     await tx.booking.updateMany({
       where: { tripId, status: { in: ['PENDING_PAYMENT', 'CONFIRMED'] } },
       data: { status: 'CANCELLED', cancelledAt: now },
     });
     await tx.sponsorshipRequest.updateMany({
-      where: { tripId, status: { in: ['OPEN', 'FUNDING'] } },
+      where: { tripId, status: { in: ['OPEN', 'FUNDING', 'FUNDED'] } },
       data: { status: 'CANCELLED' },
     });
 

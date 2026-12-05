@@ -329,6 +329,39 @@ export async function notifyAskidaBiletFunded(db: DbClient, input: FundingNotifi
 }
 
 /**
+ * Tell a donor that their askıda bilet payment arrived after the seat hold ended, so it did not
+ * fund the seat and is being refunded (WBS-13.1). No route, trip or identity: the donor never
+ * learns which ride it was, and the recipient is not told anything.
+ */
+export async function notifyDonationLateExpired(db: DbClient, input: { donorId: string }) {
+  await createNotification(
+    {
+      recipientId: input.donorId,
+      kind: 'FUNDING',
+      text: 'Askıda bilet ödemeniz koltuk ayırma süresi dolduktan sonra tamamlandı. Tutar kartınıza iade edilecek.',
+      link: '/askida-bilet',
+    },
+    db,
+  );
+}
+
+/**
+ * Tell a donor that their askıda bilet payment was refunded (the seat or trip was cancelled, or
+ * the payment came too late). Anonymous like every FUNDING notice.
+ */
+export async function notifyDonationRefunded(db: DbClient, input: { donorId: string }) {
+  await createNotification(
+    {
+      recipientId: input.donorId,
+      kind: 'FUNDING',
+      text: 'Askıda bilet desteğiniz kartınıza iade edildi.',
+      link: '/askida-bilet',
+    },
+    db,
+  );
+}
+
+/**
  * Notify a user when moderation updates the status of their content or account.
  */
 export async function notifyModerationAction(db: DbClient, input: ModerationNotificationInput) {

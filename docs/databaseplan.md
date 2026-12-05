@@ -522,14 +522,14 @@ Every path that changes occupancy uses the same lock order: trip → sponsorship
 4. In one transaction set FUNDING, create the recipient's PENDING_PAYMENT booking with the request FK, and create the donor's payment attempt. Commit before calling the provider.
 5. On success the booking becomes CONFIRMED and the request FUNDED. The driver sees nothing (the booking is omitted from the passenger list and only reduces free seats). The recipient gets a generic "seat funded" notification.
 
-Only one donor can change OPEN to FUNDING under the row lock. On final failure or expiry, mark the booking and request EXPIRED and free the seat; the recipient may create a new request. Never reset a request to OPEN after it has a booking. A provider success arriving after expiry or cancellation must not confirm a seat: record PAYMENT and HOLD, then issue a full refund and keep the booking inactive.
+Only one donor can change OPEN to FUNDING under the row lock. On a final payment failure, or when the 15-minute hold runs out, mark the booking EXPIRED and free the seat, and put the request back to OPEN so another donor can fund it (UC-12 E1, A1); after the trip's departure it becomes EXPIRED instead. The expired booking keeps its request FK, so a request may have several bookings over time but only one live one (`one_live_funded_booking`, a partial unique index on `bookings.sponsorship_request_id` for PENDING_PAYMENT, CONFIRMED and COMPLETED). Only code holding the trip lock may put a request back to OPEN. A provider success arriving after expiry or cancellation must not confirm a seat: record PAYMENT and HOLD, then issue a full refund and keep the booking inactive. (Changed in WBS-13.1: this used to expire the request, and never reset it to OPEN after it had a booking.)
 
 ### C. Payment states and results
 
 | Entity | Normal path | Alternative |
 |---|---|---|
 | Booking | PENDING_PAYMENT → CONFIRMED → COMPLETED | PENDING_PAYMENT → EXPIRED; active → CANCELLED |
-| Funding request | OPEN → FUNDING → FUNDED | OPEN/FUNDING → EXPIRED; live/funded → CANCELLED |
+| Funding request | OPEN → FUNDING → FUNDED | FUNDING → OPEN (donor payment failed or hold ran out); OPEN/FUNDING → EXPIRED; live/funded → CANCELLED |
 | Payment | CREATED → PENDING → HELD → RELEASED | before collection → FAILED; HELD → REFUNDED |
 
 - Verify the provider callback or fetch the result server-side; never trust a browser "success" URL. Validate amount and reference IDs against the server-created attempt.
