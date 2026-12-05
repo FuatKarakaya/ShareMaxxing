@@ -5,32 +5,11 @@ import { Card } from '../../components/ui/Card'
 import { LinkButton } from '../../components/ui/LinkButton'
 import { cx } from '../../components/ui/cx'
 import { DrawnCheck } from '../bookings/BookingVisuals'
+import { failureMessage, isCardDecline } from './paymentFailure'
 
 // The backend sends the browser here after the payment page (WBS-10.3).
-// This page works without login: the login is kept only in memory and is lost on the redirect.
+// This page works without login, so it still opens if the login expired during the payment.
 // Only fixed texts are shown. Nothing from the URL is printed, so a crafted link cannot add its own text.
-
-const GENERIC_FAILURE = 'Ödeme tamamlanamadı. Lütfen tekrar deneyin.'
-
-// Same texts as backend/src/payments/iyzico-provider.ts.
-const FAILURE_MESSAGES: Record<string, string> = {
-  IYZICO_10051: 'Kartınızın bakiyesi yetersiz.',
-  IYZICO_10005: 'Ödeme bankanız tarafından onaylanmadı.',
-  IYZICO_10012: 'Geçersiz işlem.',
-  IYZICO_10054: 'Kartınızın son kullanma tarihi geçmiş.',
-  IYZICO_10084: 'Kart güvenlik kodu (CVC) hatalı.',
-  DECLINED: 'Ödeme bankanız tarafından onaylanmadı.',
-  PAYMENT_ALREADY_FAILED: 'Bu ödeme denemesi daha önce başarısız oldu. Lütfen yeniden ödeme başlatın.',
-}
-
-function failureMessage(code: string | null) {
-  return (code && Object.prototype.hasOwnProperty.call(FAILURE_MESSAGES, code) ? FAILURE_MESSAGES[code] : undefined) ?? GENERIC_FAILURE
-}
-
-// The bank or iyzico refused the card, so no money was taken.
-function isCardDecline(code: string | null) {
-  return code === 'DECLINED' || Boolean(code?.startsWith('IYZICO_'))
-}
 
 function Result({ status, code }: { status: string | null; code: string | null }) {
   switch (status) {
@@ -84,7 +63,7 @@ const VISUALS: Record<string, Visual> = {
 }
 const UNKNOWN: Visual = { band: 'bg-subtle', badge: 'bg-line-strong text-white', ring: 'bg-line-strong', Icon: CircleHelp }
 
-function ResultArt({ status }: { status: string | null }) {
+export function ResultArt({ status }: { status: string | null }) {
   const visual = (status && Object.prototype.hasOwnProperty.call(VISUALS, status) ? VISUALS[status] : undefined) ?? UNKNOWN
   const { Icon } = visual
   return (

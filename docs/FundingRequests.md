@@ -239,5 +239,41 @@ Code: `frontend/src/features/funding/`. Tests: `frontend/tests/funding.test.tsx`
   field in a response never reaches the page.
 - **`/askida-bilet/taleplerim` (Taleplerim).** The student's own requests with
   their trip and status. Only an OPEN request can be cancelled.
-- The donor's payment screen and its result page (`/askida-bilet/odeme/sonuc`)
-  are WBS-13.2.
+
+## Donor screens (WBS-13.2)
+
+Code: `frontend/src/features/funding/FundingScreens.tsx` (`DonateAction`) and
+`frontend/src/features/funding/DonationResultPage.tsx`. Tests:
+`frontend/tests/donation.test.tsx`.
+
+- **Paying from the pool.** Each pool card has "Bu talebi destekle". One
+  confirmation step shows the amount and says that the donor's identity is not
+  shown to the requester or the driver (and the donor sees neither of them), and
+  that an unfinished payment takes no money and puts the request back in the
+  pool. "Ödemeye geç" calls `POST /api/funding-requests/:requestId/fund` and
+  sends the browser to `paymentPageUrl` (only `http(s)` URLs are followed).
+  An error (for example `FUNDING_REQUEST_NOT_OPEN` when another donor got there
+  first) shows the server's message, with "Havuzu yenile" to reload the pool.
+  The request ID is used only in the API path and is never shown.
+- **`/askida-bilet/odeme/sonuc` (result page).** The payment callback sends the
+  donor here. It opens without login, like the ride result page, because the
+  login may expire while the donor is on the payment page.
+  - It first shows a fixed text for `?status=` (`success`, `failed`, `pending`,
+    `expired`; anything else is "Destek sonucu okunamadı"). `?code=` picks a
+    card decline text from the same list as the ride page
+    (`frontend/src/features/payments/paymentFailure.ts`). Nothing from the URL
+    is printed.
+  - Signed in, with a UUID `paymentId`, it also reads
+    `GET /api/funding-requests/donations/:paymentId`. The receipt's status then
+    decides the text (`PAID` thank-you, `PENDING` with "Durumu yenile",
+    `FAILED`, `EXPIRED`, `REFUNDING`, `REFUNDED`), and its `amountMinor` is
+    shown as "Destek tutarı". No other receipt field is rendered. If the receipt
+    cannot be read (404, another account), the URL text stays.
+  - The page links to the pool and to ride search, not to "Rezervasyonlarım":
+    the donor has no booking.
+- **Known limit.** Three rare callback outcomes still go to the ride result
+  page `/yolculuklar/odeme/sonuc`: an error inside the callback
+  (`pending`, `CALLBACK_ERROR`), a payment ID that is not a UUID, and an unknown
+  payment (both `failed`, `PAYMENT_NOT_FOUND`). For the last two the backend
+  cannot know it was a donation. That page shows only fixed texts, so nothing
+  leaks.
