@@ -10,6 +10,7 @@ type PublicProfile = {
   bio: string | null;
   ridesAsDriver: number;
   ridesAsPassenger: number;
+  noShowCount: number;
   ratingCount: number;
   averageRating: number | null;
   recentRatings: { score: number; review: string | null }[];
@@ -43,6 +44,13 @@ profilesRouter.get('/:id', async (req, res, next) => {
          WHERE driver_id = u.id AND status = 'COMPLETED') AS "ridesAsDriver",
         (SELECT count(DISTINCT trip_id)::int FROM bookings
          WHERE passenger_id = u.id AND status = 'COMPLETED') AS "ridesAsPassenger",
+        (SELECT count(*)::int
+         FROM no_show_reports ns
+         JOIN bookings b ON b.id = ns.booking_id
+         JOIN trips t ON t.id = b.trip_id
+         WHERE (ns.missing_party = 'DRIVER' AND t.driver_id = u.id)
+            OR (ns.missing_party = 'PASSENGER' AND b.passenger_id = u.id
+                AND b.sponsorship_request_id IS NULL)) AS "noShowCount",
         (SELECT count(*)::int FROM received) AS "ratingCount",
         (SELECT round(avg(score), 2)::float8 FROM received) AS "averageRating",
         ARRAY(SELECT json_build_object('score', score, 'review', review)
