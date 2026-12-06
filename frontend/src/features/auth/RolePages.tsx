@@ -1,12 +1,16 @@
-import { ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { BarChart3, ShieldCheck, SlidersHorizontal, Users } from 'lucide-react'
+import { NavLink, Route, Routes } from 'react-router-dom'
 import { PageLayout } from '../../components/layout/PageLayout'
 import { Alert } from '../../components/ui/Alert'
 import { Badge } from '../../components/ui/Badge'
 import { Card } from '../../components/ui/Card'
+import { cx } from '../../components/ui/cx'
+import { AdminOverview } from '../admin/AdminOverview'
+import { AdminUsers } from '../admin/AdminUsers'
 import { useStudentSession } from '../content/session'
 import { ROLE_LABELS } from './roles'
 
-// Role-gated entry shells for WBS-25.2 (moderation pages) and WBS-26.1/26.2 (admin tools).
+// Role-gated entry pages for moderation (WBS-25.2) and admin tools (WBS-26.1, WBS-26.2).
 export function ModerationPage() {
   const session = useStudentSession()
   return (
@@ -33,28 +37,57 @@ export function ModerationPage() {
   )
 }
 
+const adminTabs = [
+  { to: '/yonetim', end: true, label: 'Askıda bilet ve istatistikler', Icon: BarChart3 },
+  { to: '/yonetim/kullanicilar', end: false, label: 'Kullanıcı ve rol yönetimi', Icon: Users },
+] as const
+
 export function AdminPage() {
   const session = useStudentSession()
   return (
     <PageLayout
       eyebrow="YÖNETİM"
       title="Yönetim paneli"
-      description="Kullanıcı ve rol yönetimi, askıda bilet özeti ve platform istatistikleri yalnızca yöneticilere açıktır."
+      description="Askıda bilet özeti, platform kullanım istatistikleri ve kullanıcı rol yönetimi yalnızca yöneticilere açıktır."
     >
-      <Card className="max-w-2xl space-y-5">
-        <div className="flex items-center gap-3">
-          <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-fg ring-1 ring-inset ring-brand-line">
-            <SlidersHorizontal className="size-5" />
-          </span>
-          <div>
+      <div className="space-y-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-fg ring-1 ring-inset ring-brand-line">
+              <SlidersHorizontal className="size-5" />
+            </span>
             <p className="font-display text-title-sm text-ink">Yetkili yönetici alanı</p>
-            {session && <Badge tone="brand" className="mt-1">{ROLE_LABELS[session.user.role]}</Badge>}
+            {session && <Badge tone="brand">{ROLE_LABELS[session.user.role]}</Badge>}
           </div>
+
+          <nav aria-label="Yönetim sekmeleri" className="flex flex-wrap gap-1.5 rounded-card border border-line bg-subtle/70 p-1">
+            {adminTabs.map(({ to, end, label, Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  cx(
+                    'inline-flex min-h-11 items-center gap-2 rounded-control px-3.5 text-sm font-semibold transition-colors',
+                    isActive
+                      ? 'bg-card text-ink shadow-elev-1'
+                      : 'text-muted hover:bg-card/60 hover:text-ink',
+                  )
+                }
+              >
+                <Icon aria-hidden="true" className="size-4 text-accent" />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
         </div>
-        <Alert variant="info" title="Yönetim ekranları hazırlanıyor">
-          Kullanıcı/rol yönetimi (WBS-26.1) ile askıda bilet özeti ve istatistikler (WBS-26.2) bu sayfaya bağlanacak.
-        </Alert>
-      </Card>
+
+        <Routes>
+          <Route index element={<AdminOverview />} />
+          <Route path="kullanicilar" element={<AdminUsers />} />
+          <Route path="*" element={<AdminOverview />} />
+        </Routes>
+      </div>
     </PageLayout>
   )
 }
