@@ -10,6 +10,7 @@ import {
   CircleCheck,
   Clock,
   Compass,
+  History,
   Hourglass,
   LogOut,
   MapPin,
@@ -42,6 +43,7 @@ import { useAction, useResource } from '../content/hooks'
 import { clearStudentSession, contentRequest, useStudentSession } from '../content/session'
 import { MyBookingsList } from '../bookings/BookingScreens'
 import { PaymentResultPage } from '../payments/PaymentResultPage'
+import { RideHistoryScreen } from '../rides/RideHistoryScreen'
 import { SeatActions } from '../waitlist/WaitlistScreens'
 import { formatDate, formatDateParts, formatDateTime, formatPriceTl, formatTime, relativeDay } from './format'
 import type { City, TripDetailItem, TripItem } from './tripTypes'
@@ -84,6 +86,7 @@ function TripsNav() {
         <NavLink to="/yolculuklar" end className={tabClass}><Search aria-hidden="true" />Yolculuk ara</NavLink>
         <NavLink to="/yolculuklar/benim" className={tabClass}><RouteIcon aria-hidden="true" />Yolculuklarım</NavLink>
         <NavLink to="/yolculuklar/rezervasyonlarim" className={tabClass}><Ticket aria-hidden="true" />Rezervasyonlarım</NavLink>
+        <NavLink to="/yolculuklar/gecmis" className={tabClass}><History aria-hidden="true" />Geçmişim</NavLink>
       </div>
       <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
         <NavLink
@@ -113,6 +116,7 @@ export function TripsPage() {
             <Route index element={<TripSearch />} />
             <Route path="benim" element={<MyTripsList />} />
             <Route path="rezervasyonlarim" element={<MyBookingsList />} />
+            <Route path="gecmis" element={<RideHistoryScreen />} />
             <Route path="odeme/sonuc" element={<PaymentResultPage />} />
             <Route path="yeni" element={<TripEditor />} />
             <Route path=":tripId/duzenle" element={<EditTrip />} />
