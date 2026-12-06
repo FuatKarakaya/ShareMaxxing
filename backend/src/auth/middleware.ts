@@ -5,6 +5,8 @@ import { prisma } from '../lib/prisma';
 import { readAccessToken } from '../lib/tokens';
 import { ownUserSelect, requireActiveVerified } from './service';
 
+const VALID_ROLES = new Set<UserRole>(['USER', 'MODERATOR', 'ADMIN']);
+
 export const authenticate: RequestHandler = async (req, res, next) => {
   try {
     const match = /^Bearer ([^\s]+)$/i.exec(req.get('authorization') ?? '');
@@ -17,6 +19,9 @@ export const authenticate: RequestHandler = async (req, res, next) => {
     }
     const user = await prisma.user.findUnique({ where: { id: userId }, select: ownUserSelect });
     if (!user) throw new ApiError(401, 'INVALID_TOKEN', 'Oturum geçersiz veya süresi dolmuş.');
+    if (!VALID_ROLES.has(user.role)) {
+      throw new ApiError(403, 'FORBIDDEN', 'Bu işlem için yetkiniz yok.');
+    }
     // Check live database state, even when the token is still valid.
     requireActiveVerified(user);
     res.locals.user = user;
@@ -40,3 +45,6 @@ export function requireRole(...allowed: UserRole[]): RequestHandler {
     next();
   };
 }
+
+export const requireModerator: RequestHandler = requireRole('MODERATOR', 'ADMIN');
+export const requireAdmin: RequestHandler = requireRole('ADMIN');

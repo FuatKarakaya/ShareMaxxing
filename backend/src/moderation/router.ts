@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { authenticate, requireRole } from '../auth/middleware';
+import { authenticate, requireModerator } from '../auth/middleware';
 import { getModerationCase, listModerationCases, resolveModerationCase } from './service';
 
 export function createModerationRouter(): Router {
   const router = Router();
 
-  router.use(authenticate, requireRole('MODERATOR', 'ADMIN'), (_req, res, next) => {
+  router.use(authenticate, requireModerator, (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });

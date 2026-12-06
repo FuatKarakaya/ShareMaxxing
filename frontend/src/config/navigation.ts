@@ -5,14 +5,26 @@ import { ForumPage } from '../features/forum/ForumPage'
 import { ProfilePage } from '../features/profiles/ProfilePage'
 import { FundingPage } from '../features/funding/FundingPage'
 import { LoginPage } from '../features/auth/LoginPage'
+import { AdminPage, ModerationPage } from '../features/auth/RolePages'
 import { SignUpPage } from '../features/auth/SignUpPage'
 import { VerifyEmailPage } from '../features/auth/VerifyEmailPage'
+import { ADMIN_ROLES, MODERATOR_ROLES } from '../features/auth/roles'
+import type { StudentRole } from '../features/content/session'
 
 // Routed pages that are not shown in the main menu or as home cards.
-export const standalonePages: { path: string; title: string; page: ComponentType }[] = [
+export type StandalonePage = {
+  path: string
+  title: string
+  page: ComponentType
+  allowedRoles?: readonly StudentRole[]
+}
+
+export const standalonePages: StandalonePage[] = [
   { path: '/giris', title: 'Giriş yap', page: LoginPage },
   { path: '/kayit', title: 'Kayıt ol', page: SignUpPage },
   { path: '/dogrula', title: 'E-posta doğrulama', page: VerifyEmailPage },
+  { path: '/moderasyon', title: 'Moderasyon', page: ModerationPage, allowedRoles: MODERATOR_ROLES },
+  { path: '/yonetim', title: 'Yönetim', page: AdminPage, allowedRoles: ADMIN_ROLES },
 ]
 
 /**
