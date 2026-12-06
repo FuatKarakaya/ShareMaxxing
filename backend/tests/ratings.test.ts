@@ -194,9 +194,10 @@ describe('two-way ride ratings backend (WBS-16.1)', () => {
     expect(passengerPendingBefore.body.pending.map((p: { bookingId: string }) => p.bookingId)).toContain(completedBookingId);
 
     // Driver submits first (also verify concurrent duplicate gives [201, 409]).
+    const driverPayload = { bookingId: completedBookingId, score: 5, review: '  Çok dakik ve nazik yolcu.  ' };
     const race = await Promise.all([
-      postRating(driverToken, { bookingId: completedBookingId, score: 5, review: '  Çok dakik ve nazik yolcu.  ' }),
-      postRating(driverToken, { bookingId: completedBookingId, score: 5, review: 'Tekrar' }),
+      postRating(driverToken, driverPayload),
+      postRating(driverToken, driverPayload),
     ]);
     expect(race.map(r => r.status).sort()).toEqual([201, 409]);
     const driverCreated = race.find(r => r.status === 201)!;
