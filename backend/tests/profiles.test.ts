@@ -75,5 +75,5 @@ test('public history counts trips and discloses only received, revealed ratings'
   expect((await read(driver)).body.profile).toMatchObject({ ratingCount: 1, averageRating: 4, recentRatings: [{ score: 4, review: 'Yorum' }] });
   expect((await read(passenger)).body.profile).toMatchObject({ ridesAsPassenger: 1, ratingCount: 1, averageRating: 5 });
   expect((await read(funded)).body.profile).toEqual({ id: funded, displayName: 'funded', bio: null,
-    ridesAsDriver: 0, ridesAsPassenger: 1, ratingCount: 0, averageRating: null, recentRatings: [] });
+    ridesAsDriver: 0, ridesAsPassenger: 1, noShowCount: 0, ratingCount: 0, averageRating: null, recentRatings: [] });
 });

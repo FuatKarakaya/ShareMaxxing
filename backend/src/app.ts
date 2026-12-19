@@ -9,7 +9,9 @@ import { createFundingRouter } from './funding/router';
 import { createModerationRouter } from './moderation/router';
 import { createPaymentProvider, type PaymentProvider } from './payments';
 import { createPaymentRouter } from './payments/router';
+import { createRatingsRouter } from './ratings/router';
 import { createReportRouter } from './reports/router';
+import { createNoShowsRouter, createRideHistoryRouter } from './rides/router';
 import { profilesRouter } from './profiles/router';
 import { allowOrigin } from './lib/cors';
 import { errorHandler } from './lib/errors';
@@ -32,6 +34,7 @@ export function createApp(sendVerificationCode?: SendVerificationCode, paymentPr
     res.status(200).json({ status: 'ok' });
   });
   app.use('/api/reports', createReportRouter());
+  app.use('/api/ratings', createRatingsRouter());
   app.use('/api/moderation', createModerationRouter());
   app.use('/api/admin', createAdminRouter());
   app.use('/api/profiles', profilesRouter);
@@ -45,6 +48,8 @@ export function createApp(sendVerificationCode?: SendVerificationCode, paymentPr
   app.use('/api/waitlist', createWaitlistRouter());
   app.use('/api/funding-requests', createFundingRouter(getPaymentProvider));
   app.use('/api/notifications', createNotificationRouter());
+  app.use('/api/ride-history', createRideHistoryRouter());
+  app.use('/api/no-shows', createNoShowsRouter());
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Adres bulunamadı.' } });
   });
