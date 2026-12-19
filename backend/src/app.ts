@@ -9,6 +9,7 @@ import { createFundingRouter } from './funding/router';
 import { createModerationRouter } from './moderation/router';
 import { createPaymentProvider, type PaymentProvider } from './payments';
 import { createPaymentRouter } from './payments/router';
+import { createRatingsRouter } from './ratings/router';
 import { createReportRouter } from './reports/router';
 import { createNoShowsRouter, createRideHistoryRouter } from './rides/router';
 import { profilesRouter } from './profiles/router';
@@ -33,6 +34,7 @@ export function createApp(sendVerificationCode?: SendVerificationCode, paymentPr
     res.status(200).json({ status: 'ok' });
   });
   app.use('/api/reports', createReportRouter());
+  app.use('/api/ratings', createRatingsRouter());
   app.use('/api/moderation', createModerationRouter());
   app.use('/api/admin', createAdminRouter());
   app.use('/api/profiles', profilesRouter);
