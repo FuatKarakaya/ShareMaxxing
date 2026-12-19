@@ -136,23 +136,23 @@ Each backend module combines an Express router, validation helpers, service func
 ```mermaid
 classDiagram
     class AppRoutes {
-        +render(): Element
+        +render() Element
     }
     class SessionStore {
         -storageKey: string
         -session: StudentSession
-        +useStudentSession(): StudentSession
-        +signIn(email, pw): StudentSession
-        +clearStudentSession(): void
-        +contentRequest(path, init): T
+        +useStudentSession() StudentSession
+        +signIn(email, pw) StudentSession
+        +clearStudentSession() void
+        +contentRequest(path, init) T
     }
     class ResourceHooks {
-        +useResource(path): ResourceState
-        +useAction(): ActionState
+        +useResource(path) ResourceState
+        +useAction() ActionState
     }
     class RoleGuard {
         +allowedRoles: StudentRole[]
-        +render(): Element
+        +render() Element
     }
     class FeaturePages {
         +AuthPages()
@@ -165,8 +165,8 @@ classDiagram
     }
     class NotificationBell {
         -unreadCount: number
-        +markRead(id): void
-        +markAllRead(): void
+        +markRead(id) void
+        +markAllRead() void
     }
 
     AppRoutes --> RoleGuard
@@ -185,29 +185,29 @@ classDiagram
 ```mermaid
 classDiagram
     class AuthMiddleware {
-        +authenticate(req, res, next): void
-        +requireRole(allowed): Handler
+        +authenticate(req, res, next) void
+        +requireRole(allowed) Handler
         +requireModerator: Handler
         +requireAdmin: Handler
     }
     class AuthService {
-        +signup(input): UserSummary
-        +login(input): AuthTokens
-        +requireActiveVerified(user): void
+        +signup(input) UserSummary
+        +login(input) AuthTokens
+        +requireActiveVerified(user) void
     }
     class VerificationService {
         -codeTtlMinutes: number
         -maxFailedAttempts: number
-        +issueVerificationCode(email): string
-        +verifyEmailCode(email, code): UserSummary
+        +issueVerificationCode(email) string
+        +verifyEmailCode(email, code) UserSummary
     }
     class SendVerificationCode {
         <<interface>>
-        +send(email, code): void
+        +send(email, code) void
     }
     class ProfilesRouter {
-        +getPublicProfile(id): PublicProfile
-        +updateOwnProfile(actorId, body): ProfileFields
+        +getPublicProfile(id) PublicProfile
+        +updateOwnProfile(actorId, body) ProfileFields
     }
     class User {
         +id: UUID
@@ -241,33 +241,33 @@ classDiagram
 ```mermaid
 classDiagram
     class TripService {
-        +listCities(): City[]
-        +createTrip(driverId, body): TripDto
-        +updateTrip(driverId, tripId, body): TripDto
-        +cancelTrip(provider, driverId, tripId): TripDto
-        +searchTrips(query): TripDto[]
-        +getTripDetail(tripId): TripDetailDto
+        +listCities() City[]
+        +createTrip(driverId, body) TripDto
+        +updateTrip(driverId, tripId, body) TripDto
+        +cancelTrip(provider, driverId, tripId) TripDto
+        +searchTrips(query) TripDto[]
+        +getTripDetail(tripId) TripDetailDto
     }
     class BookingService {
         +RESERVATION_MINUTES: number
-        +lockTrip(tx, tripId): Trip
-        +expireStaleReservations(tx, tripId, now): void
-        +createBooking(passengerId, tripId): BookingDto
-        +listMyBookings(passengerId): BookingDto[]
-        +cancelBooking(provider, passengerId, bookingId): BookingDto
+        +lockTrip(tx, tripId) Trip
+        +expireStaleReservations(tx, tripId, now) void
+        +createBooking(passengerId, tripId) BookingDto
+        +listMyBookings(passengerId) BookingDto[]
+        +cancelBooking(provider, passengerId, bookingId) BookingDto
     }
     class WaitlistService {
         +OFFER_HOURS: number
-        +joinWaitlist(userId, tripId): WaitlistDto
-        +leaveWaitlist(userId, tripId): void
-        +refreshWaitlist(tx, trip, now): void
-        +markBooked(tx, tripId, userId): void
+        +joinWaitlist(userId, tripId) WaitlistDto
+        +leaveWaitlist(userId, tripId) void
+        +refreshWaitlist(tx, trip, now) void
+        +markBooked(tx, tripId, userId) void
     }
     class CompletionService {
         +AUTO_COMPLETE_HOURS: number
-        +confirmDriverCompletion(driverId, tripId): CompletionResult
-        +confirmPassengerCompletion(passengerId, bookingId): BookingDto
-        +autoCompleteOverdueRides(now): AutoCompleteSummary
+        +confirmDriverCompletion(driverId, tripId) CompletionResult
+        +confirmPassengerCompletion(passengerId, bookingId) BookingDto
+        +autoCompleteOverdueRides(now) AutoCompleteSummary
     }
     class Trip {
         +id: UUID
@@ -313,39 +313,39 @@ classDiagram
 classDiagram
     class PaymentProvider {
         <<interface>>
-        +startCheckout(req): StartCheckoutResult
-        +retrieveCheckout(token): CheckoutResult
-        +refund(payment): RefundResult
+        +startCheckout(req) StartCheckoutResult
+        +retrieveCheckout(token) CheckoutResult
+        +refund(payment) RefundResult
     }
     class IyzicoPaymentProvider {
         -baseUrl: string
         -apiKey: string
         -secretKey: string
-        +startCheckout(req): StartCheckoutResult
-        +retrieveCheckout(token): CheckoutResult
-        +refund(payment): RefundResult
+        +startCheckout(req) StartCheckoutResult
+        +retrieveCheckout(token) CheckoutResult
+        +refund(payment) RefundResult
     }
     class FakePaymentProvider {
-        +startCheckout(req): StartCheckoutResult
-        +retrieveCheckout(token): CheckoutResult
-        +refund(payment): RefundResult
+        +startCheckout(req) StartCheckoutResult
+        +retrieveCheckout(token) CheckoutResult
+        +refund(payment) RefundResult
     }
     class PaymentService {
-        +startCheckout(provider, actorId, bookingId, req): CheckoutStart
-        +handleCheckoutCallback(provider, token): CallbackOutcome
-        +releaseHeldPayments(tx, tripId, bookingIds, now): UUID[]
-        +requestRefund(provider, payment): RefundResult
+        +startCheckout(provider, actorId, bookingId, req) CheckoutStart
+        +handleCheckoutCallback(provider, token) CallbackOutcome
+        +releaseHeldPayments(tx, tripId, bookingIds, now) UUID[]
+        +requestRefund(provider, payment) RefundResult
     }
     class LedgerService {
-        +recordLedgerEvent(tx, paymentId, type, amount): void
-        +findLedgerMismatches(paymentIds): LedgerMismatch[]
+        +recordLedgerEvent(tx, paymentId, type, amount) void
+        +findLedgerMismatches(paymentIds) LedgerMismatch[]
     }
     class FundingService {
-        +createFundingRequest(recipientId, tripId): FundingRequestDto
-        +cancelFundingRequest(recipientId, requestId): FundingRequestDto
-        +listFundingPool(viewerId): AnonymousPoolItem[]
-        +fundRequest(provider, donorId, requestId, req): CheckoutStart
-        +getDonation(donorId, paymentId): DonationStatusDto
+        +createFundingRequest(recipientId, tripId) FundingRequestDto
+        +cancelFundingRequest(recipientId, requestId) FundingRequestDto
+        +listFundingPool(viewerId) AnonymousPoolItem[]
+        +fundRequest(provider, donorId, requestId, req) CheckoutStart
+        +getDonation(donorId, paymentId) DonationStatusDto
     }
     class Payment {
         +id: UUID
@@ -388,16 +388,16 @@ classDiagram
 classDiagram
     class RideHistoryService {
         -PAGE_SIZE: number
-        +getRideHistory(actorId, query): RideHistoryResult
-        +createNoShowReport(actorId, body): NoShowRecord
-        +getBookingNoShowStatus(actorId, bookingId): BookingNoShowStatus
-        +getUserNoShowSummary(userId): UserNoShowSummary
+        +getRideHistory(actorId, query) RideHistoryResult
+        +createNoShowReport(actorId, body) NoShowRecord
+        +getBookingNoShowStatus(actorId, bookingId) BookingNoShowStatus
+        +getUserNoShowSummary(userId) UserNoShowSummary
     }
     class RatingsService {
-        +submitRating(actorId, body): SubmitRatingResult
-        +getBookingRatingStatus(actorId, bookingId): BookingRatingStatus
-        +listPendingRatings(actorId): PendingRatingItem[]
-        +getUserRevealedRatings(userId): UserRatingsSummary
+        +submitRating(actorId, body) SubmitRatingResult
+        +getBookingRatingStatus(actorId, bookingId) BookingRatingStatus
+        +listPendingRatings(actorId) PendingRatingItem[]
+        +getUserRevealedRatings(userId) UserRatingsSummary
     }
     class RideRating {
         +bookingId: UUID
@@ -424,21 +424,21 @@ Both services derive rating `direction` and `missingParty` from the authenticate
 ```mermaid
 classDiagram
     class HousingService {
-        +listHousing(actor, query, mine): HousingPage
-        +getHousing(actor, id): HousingDto
-        +createHousing(actor, value): HousingDto
-        +changeHousing(actor, id, value, remove): HousingDto
+        +listHousing(actor, query, mine) HousingPage
+        +getHousing(actor, id) HousingDto
+        +createHousing(actor, value) HousingDto
+        +changeHousing(actor, id, value, remove) HousingDto
     }
     class ForumService {
-        +listQuestions(actor, query, mine): ForumPage
-        +questionDetail(actor, id, query): QuestionDetail
-        +createQuestion(actor, value): ForumPostDto
-        +createAnswer(actor, id, value): ForumPostDto
-        +changePost(actor, id, value, remove): ForumPostDto
+        +listQuestions(actor, query, mine) ForumPage
+        +questionDetail(actor, id, query) QuestionDetail
+        +createQuestion(actor, value) ForumPostDto
+        +createAnswer(actor, id, value) ForumPostDto
+        +changePost(actor, id, value, remove) ForumPostDto
     }
     class AiForumSearchService {
-        +indexPost(post): void
-        +searchPosts(query): AiSearchResult
+        +indexPost(post) void
+        +searchPosts(query) AiSearchResult
     }
     class HousingListing {
         +id: UUID
@@ -478,11 +478,11 @@ classDiagram
 ```mermaid
 classDiagram
     class NotificationService {
-        +createNotification(input, db): NotificationDto
-        +listNotifications(recipientId, query): NotificationPage
-        +getUnreadCount(recipientId): number
-        +markNotificationRead(recipientId, id): NotificationDto
-        +markAllNotificationsRead(recipientId): number
+        +createNotification(input, db) NotificationDto
+        +listNotifications(recipientId, query) NotificationPage
+        +getUnreadCount(recipientId) number
+        +markNotificationRead(recipientId, id) NotificationDto
+        +markAllNotificationsRead(recipientId) number
     }
     class CreateNotificationInput {
         <<interface>>
@@ -511,25 +511,25 @@ classDiagram
 ```mermaid
 classDiagram
     class AiProviderClient {
-        +chatJson(messages): ChatJsonResult
-        +embed(texts): EmbedResult
-        +resetAiUsage(): void
+        +chatJson(messages) ChatJsonResult
+        +embed(texts) EmbedResult
+        +resetAiUsage() void
     }
     class ContentReviewService {
-        +reviewContent(target): void
+        +reviewContent(target) void
     }
     class ReportRouter {
-        +createReport(actorId, body): ModerationCaseDto
+        +createReport(actorId, body) ModerationCaseDto
     }
     class ModerationService {
-        +listModerationCases(query): ModerationListResponse
-        +getModerationCase(id): ModerationDetailResponse
-        +resolveModerationCase(actor, id, body): ResolveResult
+        +listModerationCases(query) ModerationListResponse
+        +getModerationCase(id) ModerationDetailResponse
+        +resolveModerationCase(actor, id, body) ResolveResult
     }
     class AdminService {
-        +getAdminOverview(): AdminOverviewDto
-        +listUsers(query): AdminUserPage
-        +updateUserRole(actorId, targetId, role): UserSummary
+        +getAdminOverview() AdminOverviewDto
+        +listUsers(query) AdminUserPage
+        +updateUserRole(actorId, targetId, role) UserSummary
     }
     class ModerationCase {
         +id: UUID
