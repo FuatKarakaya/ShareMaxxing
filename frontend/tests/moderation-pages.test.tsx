@@ -269,6 +269,48 @@ describe('moderation queue and action pages (/moderasyon, WBS-25.2)', () => {
     )
   })
 
+  test('defaults to DISMISS and hides user/content sanctions when target content was deleted', async () => {
+    const user = userEvent.setup()
+    const deletedTargetCase: ModerationCase = {
+      ...aiHousingCase,
+      id: 'case-deleted-target',
+      target: null,
+    }
+    const fetch = await loginAs('MODERATOR', async (url, init) => {
+      if (url === `/api/moderation/cases/${deletedTargetCase.id}/resolve` && init?.method === 'POST') {
+        return json({
+          case: {
+            ...deletedTargetCase,
+            status: 'SOLVED',
+            resolution: 'DISMISSED',
+            resolvedAt: '2026-12-05T17:30:00.000Z',
+            reviewer: { id: 'u-MODERATOR', displayName: 'Ayşe Çelik' },
+          },
+          closedRelatedCount: 0,
+        })
+      }
+      if (url === `/api/moderation/cases/${deletedTargetCase.id}`) {
+        return json({ case: deletedTargetCase, relatedOpenCaseCount: 0 })
+      }
+      return json({ notifications: [], unreadCount: 0, page: 1, hasMore: false })
+    })
+
+    open(`/moderasyon/${deletedTargetCase.id}`)
+
+    expect(await screen.findByText('Hedef içerik mevcut değil')).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /İçeriği gizle/ })).toBeNull()
+    expect(screen.queryByRole('radio', { name: /Kullanıcıyı uyar/ })).toBeNull()
+    expect(screen.queryByRole('radio', { name: /Kullanıcıyı askıya al/ })).toBeNull()
+    expect(screen.getByRole('radio', { name: /Bildirimi reddet/ })).toBeChecked()
+
+    await user.click(screen.getByRole('button', { name: 'Kararı uygula' }))
+    expect(await screen.findByText('Moderasyon kaydı çözümlendi')).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith(
+      `/api/moderation/cases/${deletedTargetCase.id}/resolve`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'DISMISS' }) }),
+    )
+  })
+
   test('blocks students from /moderasyon and never fetches /api/moderation/cases', async () => {
     const fetch = await loginAs('USER')
     open('/moderasyon')

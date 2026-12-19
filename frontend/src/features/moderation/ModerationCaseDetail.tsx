@@ -170,7 +170,11 @@ export function ModerationCaseDetail() {
 
   useEffect(() => {
     if (data?.case) {
-      setAction(canHideTarget(data.case.target) ? 'HIDE_CONTENT' : 'WARN_USER')
+      if (!data.case.target) {
+        setAction('DISMISS')
+      } else {
+        setAction(canHideTarget(data.case.target) ? 'HIDE_CONTENT' : 'WARN_USER')
+      }
     }
   }, [data?.case])
 
@@ -205,12 +209,17 @@ export function ModerationCaseDetail() {
   const resolution = item.resolution ? RESOLUTION_META[item.resolution] : null
   const relatedOpenCount = resolvedCase ? 0 : (data?.relatedOpenCaseCount ?? 0)
 
+  const hasTarget = item.target !== null
   const actionOptions: { value: ModerationAction; label: string; description: string; Icon: typeof EyeOff; disabled?: boolean }[] = [
     ...(hideable
       ? [{ value: 'HIDE_CONTENT' as const, label: 'İçeriği gizle', description: 'Gönderiyi veya ilanı öğrencilerden gizler ve sahibine bildirir.', Icon: EyeOff }]
       : []),
-    { value: 'WARN_USER', label: 'Kullanıcıyı uyar', description: 'Hesabı aktif bırakır, kullanıcıya resmi uyarı bildirimi gönderir.', Icon: TriangleAlert },
-    { value: 'SUSPEND_USER', label: 'Kullanıcıyı askıya al', description: 'Hesabı derhal askıya alır ve mevcut oturumu sonlandırır.', Icon: ShieldBan },
+    ...(hasTarget
+      ? [
+          { value: 'WARN_USER' as const, label: 'Kullanıcıyı uyar', description: 'Hesabı aktif bırakır, kullanıcıya resmi uyarı bildirimi gönderir.', Icon: TriangleAlert },
+          { value: 'SUSPEND_USER' as const, label: 'Kullanıcıyı askıya al', description: 'Hesabı derhal askıya alır ve mevcut oturumu sonlandırır.', Icon: ShieldBan },
+        ]
+      : []),
     { value: 'DISMISS', label: 'Bildirimi reddet', description: 'İçeriği ve hesabı koruyarak kaydı kapatır.', Icon: CheckCircle2 },
   ]
 
