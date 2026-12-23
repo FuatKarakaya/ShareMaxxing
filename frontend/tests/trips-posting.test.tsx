@@ -10,6 +10,12 @@ const cities = [
   { code: 35, name: 'İzmir' },
 ]
 
+// Keep dates in the future whatever day the tests run.
+const DAY = 24 * 60 * 60 * 1000
+const futureDeparture = new Date(Date.now() + 30 * DAY).toISOString()
+const inTwoWeeks = new Date(Date.now() + 14 * DAY)
+const futureDay = `${inTwoWeeks.getFullYear()}-${String(inTwoWeeks.getMonth() + 1).padStart(2, '0')}-${String(inTwoWeeks.getDate()).padStart(2, '0')}`
+
 const baseTrip: {
   id: string
   status: 'PUBLISHED' | 'CANCELLED' | 'COMPLETED'
@@ -27,7 +33,7 @@ const baseTrip: {
 } = {
   id: 'trip-1',
   status: 'PUBLISHED',
-  departureAt: '2026-12-20T14:30:00.000Z',
+  departureAt: futureDeparture,
   seatCapacity: 3,
   occupiedSeats: 1,
   freeSeats: 2,
@@ -130,7 +136,7 @@ test('publishes a valid trip and returns to my trips list', async () => {
 
   await user.selectOptions(screen.getByLabelText(/^Başlangıç şehri/), '34')
   await user.selectOptions(screen.getByLabelText(/^Varış şehri/), '35')
-  await user.type(screen.getByLabelText(/^Kalkış tarihi/), '2026-12-25')
+  await user.type(screen.getByLabelText(/^Kalkış tarihi/), futureDay)
   await user.type(screen.getByLabelText(/^Kalkış saati/), '09:30')
   const seats = screen.getByLabelText(/^Boş koltuk kapasitesi/)
   await user.clear(seats)
@@ -160,7 +166,7 @@ test('rejects trips with identical cities or without İstanbul', async () => {
 
   await user.selectOptions(screen.getByLabelText(/^Başlangıç şehri/), '34')
   await user.selectOptions(screen.getByLabelText(/^Varış şehri/), '34')
-  await user.type(screen.getByLabelText(/^Kalkış tarihi/), '2026-12-25')
+  await user.type(screen.getByLabelText(/^Kalkış tarihi/), futureDay)
   await user.type(screen.getByLabelText(/^Kalkış saati/), '10:00')
   await user.type(screen.getByLabelText(/^Koltuk başı ücret/), '300')
   await user.click(screen.getByRole('button', { name: 'Yolculuğu yayınla' }))
