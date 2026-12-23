@@ -11,6 +11,7 @@ import { LinkButton } from '../../components/ui/LinkButton'
 import { cx } from '../../components/ui/cx'
 import { NotFoundPage } from '../../pages/NotFoundPage'
 import { ResourceState } from '../content/ContentControls'
+import { ReportButton } from '../content/ReportButton'
 import { StudentSignIn } from '../content/StudentSignIn'
 import { useAction, useResource } from '../content/hooks'
 import { clearStudentSession, contentRequest, updateStudentName, useStudentSession } from '../content/session'
@@ -86,7 +87,11 @@ function ProfileHeader({ profile, own }: { profile: Profile; own: boolean }) {
     <div className="px-6 pb-6 sm:px-8 sm:pb-8">
       <div className="-mt-14 flex flex-wrap items-end justify-between gap-4 sm:-mt-16">
         <ProfileAvatar seed={profile.id} name={profile.displayName} />
-        {own && <Button variant="secondary" onClick={clearStudentSession}><LogOut aria-hidden="true" />Çıkış yap</Button>}
+        {own ? (
+          <Button variant="secondary" onClick={clearStudentSession}><LogOut aria-hidden="true" />Çıkış yap</Button>
+        ) : (
+          <ReportButton targetType="USER" targetId={profile.id} label="Kullanıcıyı bildir" />
+        )}
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 className="min-w-0 font-display text-title-lg text-ink sm:text-[2.25rem] sm:leading-[2.625rem]">{profile.displayName}</h2>

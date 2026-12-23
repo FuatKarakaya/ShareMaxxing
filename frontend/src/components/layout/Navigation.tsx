@@ -55,7 +55,7 @@ export function Navigation() {
         <div className="relative mx-auto flex h-16 max-w-6xl items-center gap-x-2 px-4 sm:gap-x-3 sm:px-8 lg:h-[4.5rem] lg:gap-x-2">
           <NavLink to="/" onClick={closeMenu} aria-label="İTÜ ShareMaxxing ana sayfa" className="group flex min-h-11 shrink-0 items-center gap-2.5 rounded-control pr-2">
             <LogoMark className="size-10 transition-transform duration-300 ease-spring group-hover:-rotate-6" />
-            <Wordmark className={cx(signedIn && 'max-[399px]:sr-only lg:max-[1099px]:sr-only')} />
+            <Wordmark className={cx('max-[399px]:sr-only', signedIn && 'lg:max-[1099px]:sr-only')} />
           </NavLink>
 
           <div className="ml-auto lg:hidden">

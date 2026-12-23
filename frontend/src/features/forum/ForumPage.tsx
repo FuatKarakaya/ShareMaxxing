@@ -282,8 +282,8 @@ function QuestionEditor({ question }: { question?: Post }) {
   const action = useAction()
   const navigate = useNavigate()
   const chosen = categories.data?.categories.find(c => c.id === categoryId)
-  return <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-8">
-    <Card>
+  return <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-8">
+    <Card className="min-w-0">
       <h2 className="mb-6 flex items-center gap-3 text-title">
         <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-brand-800 text-mint shadow-elev-1"><MessageCircleQuestion className="size-5" /></span>
         {question ? 'Soruyu düzenle' : 'Yeni soru'}
