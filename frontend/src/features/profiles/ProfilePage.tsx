@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Route, Routes, useParams } from 'react-router-dom'
-import { CarFront, CircleAlert, CircleCheck, LogOut, PencilLine, Quote, Route as RouteIcon, Star, Users } from 'lucide-react'
+import { CarFront, CircleAlert, CircleCheck, History, LogOut, PencilLine, Quote, Route as RouteIcon, ShieldAlert, Star, Users } from 'lucide-react'
 import { PageLayout } from '../../components/layout/PageLayout'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Form } from '../../components/ui/Form'
 import { Input, Textarea } from '../../components/ui/FormControls'
+import { LinkButton } from '../../components/ui/LinkButton'
 import { cx } from '../../components/ui/cx'
 import { NotFoundPage } from '../../pages/NotFoundPage'
 import { ResourceState } from '../content/ContentControls'
@@ -19,6 +20,7 @@ type ProfileFields = { id: string; displayName: string; bio: string | null }
 type Profile = ProfileFields & {
   ridesAsDriver: number
   ridesAsPassenger: number
+  noShowCount?: number
   ratingCount: number
   averageRating: number | null
   recentRatings: { score: number; review: string | null }[]
@@ -95,17 +97,36 @@ function ProfileHeader({ profile, own }: { profile: Profile; own: boolean }) {
   </Card>
 }
 
-function RidesCard({ profile }: { profile: Profile }) {
+function RidesCard({ profile, own }: { profile: Profile; own: boolean }) {
   return <Card>
-    <div className="flex items-center gap-3">
-      <IconTile><RouteIcon /></IconTile>
-      <h2 className="text-title text-ink">Tamamlanan yolculuklar</h2>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        <IconTile><RouteIcon /></IconTile>
+        <h2 className="text-title text-ink">Tamamlanan yolculuklar</h2>
+      </div>
+      {own && (
+        <LinkButton to="/yolculuklar/gecmis" variant="secondary">
+          <History aria-hidden="true" />
+          Geçmiş ve değerlendirmeler
+        </LinkButton>
+      )}
     </div>
     <div className="mt-6 grid gap-3 sm:grid-cols-2">
       <RideTile tone="brand" label="Sürücü olarak" value={profile.ridesAsDriver} icon={<CarFront />}>Sürücü olarak: {profile.ridesAsDriver}</RideTile>
       <RideTile label="Yolcu olarak" value={profile.ridesAsPassenger} icon={<Users />}>Yolcu olarak: {profile.ridesAsPassenger}</RideTile>
     </div>
     <RideSplit driver={profile.ridesAsDriver} passenger={profile.ridesAsPassenger} />
+    {typeof profile.noShowCount === 'number' && (
+      <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-line bg-subtle/50 px-4 py-3">
+        <span className="inline-flex items-center gap-2 text-sm font-medium text-ink">
+          <ShieldAlert aria-hidden="true" className="size-4 text-muted" />
+          Gelmeme kaydı
+        </span>
+        <Badge tone={profile.noShowCount > 0 ? 'warning' : 'neutral'} dot={profile.noShowCount > 0}>
+          {profile.noShowCount} kayıt
+        </Badge>
+      </div>
+    )}
   </Card>
 }
 
@@ -154,7 +175,7 @@ function ProfileDetails({ id, own }: { id: string; own: boolean }) {
     {profile && <div className="grid gap-6 break-words motion-safe:animate-fade-up lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-8">
       <ProfileHeader profile={profile} own={own} />
       <div className="min-w-0 space-y-6">
-        <RidesCard profile={profile} />
+        <RidesCard profile={profile} own={own} />
         {own && <Card id="profili-duzenle">
           <div className="mb-6 flex items-start gap-3">
             <IconTile><PencilLine /></IconTile>
