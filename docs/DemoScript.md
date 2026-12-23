@@ -1,9 +1,8 @@
 # Demo script — WBS-32.1
 
-Draft, 17.11.2026. It follows the scenarios of the Requirements Specification
+Updated, 24.12.2026. It follows the scenarios of the Requirements Specification
 (SC-01 – SC-09) and is run on the live site with the demo test data
-(WBS-32.2). Steps for features that are not built yet are marked *(not built
-yet)*; they are rehearsed once the feature is merged (WBS-32.3).
+(WBS-32.2).
 
 Time limit: about 15 minutes. Each block names who presents it.
 
@@ -11,6 +10,9 @@ Time limit: about 15 minutes. Each block names who presents it.
 
 - Open the live site 5 minutes early: the free API sleeps after 15 minutes
   without requests and needs about a minute to wake up.
+- Make sure fresh demo data is loaded on Neon within 24 hours of the demo so
+  relative `+48h`/`+72h` trips and Zeynep's open askıda bilet request have not
+  expired and the `-4h` İzmir trip has not auto-completed.
 - Log in to these demo accounts in separate browser windows (data from
   WBS-32.2): Elif (passenger), Mert (driver), Zeynep (askıda bilet
   requester), Can (donor), Deniz (student), Ayşe (moderator), Burak (admin).
@@ -21,14 +23,13 @@ Time limit: about 15 minutes. Each block names who presents it.
 ## 1. Sign-up and booking — SC-01 (Egemen, Bünyamin) · 3 min
 
 1. Sign up with a new @itu.edu.tr address; show that a non-İTÜ address is
-   refused. *(sign-up page not built yet, WBS-1.3)*
-2. Enter the code from the e-mail; log in. *(login page not built yet, WBS-2.3)*
+   refused.
+2. Enter the code from the e-mail; log in.
 3. As Elif, search İstanbul → Ankara. Trips with free seats come first; full
    trips are marked "Dolu".
 4. Open a trip, show the driver's ratings and book a seat. The booking appears
    in "Rezervasyonlarım".
 5. Pay with an iyzico test card; the money is held and a notification arrives.
-   *(not built yet, WBS-10.1, WBS-10.3, WBS-22.2)*
 
 ## 2. Waitlist — SC-09, optional (Bünyamin) · 1 min
 
@@ -48,12 +49,9 @@ Time limit: about 15 minutes. Each block names who presents it.
    that the iyzico sandbox cannot refund.
 3. On the trip that already took place, Mert and the passenger mark the ride
    as ended; the payment is released (RELEASE in the ledger, and Mert gets a
-   payment notification) and both rate each other. *(rating not built yet,
-   WBS-16.x)*
+   payment notification) and both rate each other.
 
 ## 4. Askıda bilet — SC-04 (Alperen) · 2 min
-
-*(paying for a request is not built yet, WBS-13.x)*
 
 1. As Zeynep, open a trip to Bursa and click "Askıda bilet iste". The panel
    now shows the open request instead of the booking button.
@@ -69,16 +67,16 @@ Time limit: about 15 minutes. Each block names who presents it.
 2. In the forum, search "cumartesi" (keyword search) and show the AI search box
    with "Yemekhane hafta sonu açık mı?" (optional, WBS-23.3).
 3. Post a question in the yemekhane category; as another student, answer it.
-   Deniz sees the notification on the bell. *(bell not built yet, WBS-22.3)*
+   Deniz sees the notification on the bell.
 
 ## 6. Moderation and admin — SC-07, SC-08 (Egemen, Bünyamin) · 3 min
 
 1. Post a room listing with insulting words; it stays published and the AI
    adds it to the moderation queue (WBS-24.1).
 2. As Ayşe, open the queue: hide the listing and warn its owner; dismiss the
-   report about another post. *(queue pages not built yet, WBS-25.x)*
+   report about another post.
 3. As Burak, give a student the moderator role, then open the askıda bilet
-   overview and the usage statistics. *(not built yet, WBS-26.x)*
+   overview and the usage statistics.
 
 ## If something goes wrong
 

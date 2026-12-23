@@ -213,8 +213,12 @@ Other backend modules mounted in `backend/src/app.ts` are documented by their fe
 | `/api/profiles` | Fuat (`WBS-3.1`) | `backend/src/profiles/router.ts` |
 | `/api/bookings` | Bünyamin (`WBS-7.1`) | [BookingBackend.md](BookingBackend.md) |
 | `/api/waitlist` | Bünyamin (`WBS-8.1`) | [Waitlist.md](Waitlist.md) |
-| `/api/payments` | Alperen (`WBS-10.1`, `10.2`, `11.1`, `14.1`) | `backend/src/payments/router.ts` |
-| `/api/funding-requests` | Alperen (`WBS-12.1`, `13.1`) | [FundingRequests.md](FundingRequests.md): requests, the anonymous pool, `POST /:requestId/fund` (donor payment) and `GET /donations/:paymentId` (donor receipt) |
+| `/api/payments` | Alperen (`WBS-10.1`, `10.2`, `11.1`, `14.1`) | [PaymentRelease.md](PaymentRelease.md) · [Refunds.md](Refunds.md) · `backend/src/payments/router.ts` |
+| `/api/funding-requests` | Alperen (`WBS-12.1`, `13.1`, `13.2`) | [FundingRequests.md](FundingRequests.md): requests, the anonymous pool, `POST /:requestId/fund` (donor payment) and `GET /donations/:paymentId` (donor receipt) |
 | `/api/housing` | Fuat (`WBS-18.1`) | [HousingBackend.md](HousingBackend.md) |
 | `/api/forum` | Fuat / Bünyamin (`WBS-19.1`, `21.1`, `23.2`) | [ForumBackend.md](ForumBackend.md) · [ForumSearch.md](ForumSearch.md) · [AiForumSearch.md](AiForumSearch.md) |
 | `/api/reports` | Egemen (`WBS-17.1`) | [UserReports.md](UserReports.md) |
+| `/api/ride-history`, `/api/no-shows` | Egemen (`WBS-15.1`) | [RideHistoryAndNoShows.md](RideHistoryAndNoShows.md) |
+| `/api/ratings` | Egemen (`WBS-16.1`) | [RatingsBackend.md](RatingsBackend.md) |
+| `/api/moderation` | Egemen (`WBS-25.1`) | [ModerationBackend.md](ModerationBackend.md) |
+| `/api/admin` | Egemen (`WBS-26.1`, `26.2`) | [AdminOverview.md](AdminOverview.md) |

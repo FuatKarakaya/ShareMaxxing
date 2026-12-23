@@ -190,7 +190,7 @@ function HowItWorks() {
 function TrustStrip() {
   return (
     <div className="mt-12 grid gap-3 sm:mt-16 md:grid-cols-[minmax(0,1fr)_auto]">
-      <Alert variant="info" title="İTÜ’lüler için ortak bir alan">Platformdaki hizmetler, e-posta adresi doğrulanmış @itu.edu.tr hesaplarına yöneliktir. Bölümler şu anda hazırlanıyor.</Alert>
+      <Alert variant="info" title="İTÜ’lüler için ortak bir alan">Platformdaki tüm hizmetler, e-posta adresi doğrulanmış @itu.edu.tr hesaplarına yöneliktir.</Alert>
       <div aria-hidden="true" className="flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 shadow-elev-1">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-800 text-mint dark:bg-mint dark:text-brand-900">
           <ShieldCheck className="size-5" strokeWidth={2.1} />
