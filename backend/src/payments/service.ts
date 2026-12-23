@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { expireStaleReservations, lockTrip } from '../bookings/service';
 import { ApiError } from '../lib/errors';
 import { releaseFundingHold } from '../funding/holds';
@@ -15,6 +15,25 @@ import { lockPayment } from './refunds';
 // request (funded seats only), then the payment row.
 
 export type PaymentPageRequest = { ip: string; apiOrigin: string };
+
+function tokenDigest(value: string): Buffer {
+  return createHash('sha256').update(value, 'utf8').digest();
+}
+
+function tokenEquals(a: string, b: string): boolean {
+  return timingSafeEqual(tokenDigest(a), tokenDigest(b));
+}
+
+// Records each provider checkout token issued for a payment attempt so callbacks can verify
+// token ownership before mutating payment state (F-05).
+export async function recordCheckoutToken(paymentId: string, token: string): Promise<void> {
+  await prisma.$executeRaw`
+    UPDATE payments
+    SET checkout_tokens = array_append(checkout_tokens, ${token})
+    WHERE id = ${paymentId}::uuid
+      AND NOT (${token} = ANY(checkout_tokens))
+  `;
+}
 
 // Asks the provider for the hosted payment page of one payment attempt. Never called inside
 // a transaction: no row lock is held across the network.
@@ -95,6 +114,7 @@ export async function startCheckout(
     }
     throw new ApiError(502, 'PAYMENT_PROVIDER_ERROR', result.message);
   }
+  await recordCheckoutToken(payment.id, result.token);
   return { paymentId: payment.id, paymentPageUrl: result.paymentPageUrl };
 }
 
@@ -116,7 +136,12 @@ export async function handleCheckoutCallback(
 ): Promise<CallbackOutcome> {
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },
-    select: { bookingId: true, amountMinor: true, booking: { select: { tripId: true, sponsorshipRequestId: true } } },
+    select: {
+      bookingId: true,
+      amountMinor: true,
+      checkoutTokens: true,
+      booking: { select: { tripId: true, sponsorshipRequestId: true } },
+    },
   });
   if (!payment) return { bookingId: null, paymentId: null, funded: false, status: 'failed', code: 'PAYMENT_NOT_FOUND' };
   const { bookingId } = payment;
@@ -125,6 +150,16 @@ export async function handleCheckoutCallback(
   const outcome = (status: CallbackOutcome['status'], code?: string): CallbackOutcome =>
     ({ bookingId, paymentId, funded, status, ...(code ? { code } : {}) });
   if (!token) return outcome('failed', 'MISSING_TOKEN');
+
+  // Verify the callback token was issued for this payment attempt before consulting the provider
+  // or mutating state. Prevents unauthenticated callers from failing a victim's PENDING payment.
+  if (
+    payment.checkoutTokens.length > 0
+    && !payment.checkoutTokens.some(stored => tokenEquals(stored, token))
+  ) {
+    console.warn('Payment callback rejected: unrecognized checkout token.', { paymentId });
+    return outcome('failed', 'INVALID_TOKEN');
+  }
 
   const result: CheckoutResult = await provider.getCheckoutResult(token);
   if (result.ok && (
@@ -152,6 +187,12 @@ export async function handleCheckoutCallback(
 
     if (!result.ok) {
       if (result.uncertain) return outcome('pending', result.failureCode);
+      // If a newer checkout tab was opened for this payment, ignore a decline from the older tab
+      // so the active tab can still complete without losing the seat or askıda bilet hold.
+      const latestToken = current.checkoutTokens[current.checkoutTokens.length - 1];
+      if (latestToken && !tokenEquals(latestToken, token)) {
+        return outcome('pending', 'SUPERSEDED_CHECKOUT');
+      }
       if (current.status === 'PENDING' || current.status === 'CREATED') {
         await tx.payment.update({ where: { id: paymentId }, data: { status: 'FAILED', failureCode: result.failureCode } });
       }
@@ -162,9 +203,15 @@ export async function handleCheckoutCallback(
     }
 
     if (current.status === 'FAILED') {
-      // Money was collected for an attempt we already closed. Needs a manual check.
-      console.error('Successful payment result for a FAILED payment attempt.', { paymentId });
-      return outcome('failed', 'PAYMENT_ALREADY_FAILED');
+      // Only recover into HELD if no newer non-failed payment took over this booking.
+      const otherActive = await tx.payment.findFirst({
+        where: { bookingId, id: { not: paymentId }, status: { not: 'FAILED' } },
+        select: { id: true },
+      });
+      if (otherActive) {
+        console.error('Successful payment result for a FAILED payment attempt.', { paymentId });
+        return outcome('failed', 'PAYMENT_ALREADY_FAILED');
+      }
     }
 
     await tx.payment.update({
