@@ -103,6 +103,14 @@ export async function updateAdminUser(actorId: string, rawUserId: unknown, rawBo
   }
 
   return prisma.$transaction(async tx => {
+    // One account change at a time, and the actor is checked again under that lock: otherwise two
+    // admins who demote each other at the same moment could both succeed and leave no admin.
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended('admin-user-update', 0))`;
+    const actor = await tx.user.findUnique({ where: { id: actorId }, select: { role: true, status: true } });
+    if (!actor || actor.role !== 'ADMIN' || actor.status !== 'ACTIVE') {
+      throw new ApiError(403, 'FORBIDDEN', 'Bu işlem için yetkiniz yok.');
+    }
+
     const locked = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM users WHERE id = ${targetId}::uuid FOR UPDATE
     `;

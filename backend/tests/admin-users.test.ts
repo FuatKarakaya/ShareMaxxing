@@ -177,4 +177,31 @@ describe('admin user and role management API (WBS-26.1)', () => {
     await api.patch(`/api/admin/users/${studentId}`).auth(adminToken, { type: 'bearer' }).send({ role: 'USER', extra: 1 }).expect(400);
     await api.patch(`/api/admin/users/${randomUUID()}`).auth(adminToken, { type: 'bearer' }).send({ role: 'USER' }).expect(404);
   });
+
+  test('two admins demoting each other at the same moment: only one change goes through', async () => {
+    const makeAdmin = (name: string) =>
+      prisma.user.create({
+        data: {
+          email: `${prefix}-${name}@itu.edu.tr`,
+          displayName: `Mgmt ${name} ${prefix.slice(0, 8)}`,
+          passwordHash: 'secret-hash-must-never-appear',
+          role: 'ADMIN',
+          emailVerifiedAt: new Date(),
+        },
+      });
+    const a = await makeAdmin('race-a');
+    const b = await makeAdmin('race-b');
+    try {
+      const [first, second] = await Promise.all([
+        api.patch(`/api/admin/users/${b.id}`).auth(issueAccessToken(a.id), { type: 'bearer' }).send({ role: 'USER' }),
+        api.patch(`/api/admin/users/${a.id}`).auth(issueAccessToken(b.id), { type: 'bearer' }).send({ role: 'USER' }),
+      ]);
+      expect([first.status, second.status].sort()).toEqual([200, 403]);
+      const roles = await prisma.user.findMany({ where: { id: { in: [a.id, b.id] } }, select: { role: true } });
+      expect(roles.filter(row => row.role === 'ADMIN')).toHaveLength(1);
+    } finally {
+      await prisma.notification.deleteMany({ where: { recipientId: { in: [a.id, b.id] } } });
+      await prisma.user.deleteMany({ where: { id: { in: [a.id, b.id] } } });
+    }
+  });
 });
