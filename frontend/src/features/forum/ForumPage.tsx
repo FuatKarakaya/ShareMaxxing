@@ -165,9 +165,9 @@ function QuestionDetail() {
           <LinkButton to={`/forum/${q.id}/duzenle`} variant="secondary"><PenLine aria-hidden="true" />Soruyu düzenle</LinkButton>
           <DeleteAction onDelete={async () => { await contentRequest(`/forum/posts/${q.id}`, { method: 'DELETE' }); navigate('/forum') }}>Soruyu sil</DeleteAction>
         </div>}
-        {!q.hiddenAt && <div className="flex flex-wrap items-start gap-1">
+        {!q.hiddenAt && !owner && <div className="flex flex-wrap items-start gap-1">
           <ReportButton key={q.id} targetType="POST" targetId={q.id} label="Soruyu bildir" />
-          {q.authorId !== session?.user.id && <ReportButton key={q.authorId} targetType="USER" targetId={q.authorId} label="Yazarı bildir" />}
+          <ReportButton key={q.authorId} targetType="USER" targetId={q.authorId} label="Yazarı bildir" />
         </div>}
       </OptionsTray>}
     </div>
@@ -232,9 +232,9 @@ function Answer({ post, own, reload, byAsker = false }: { post: Post; own: boole
           <Button variant="secondary" onClick={() => { options.close(); setEditing(true) }}><PenLine aria-hidden="true" />Yanıtı düzenle</Button>
           <DeleteAction onDelete={async () => { await contentRequest(`/forum/posts/${post.id}`, { method: 'DELETE' }); reload() }}>Yanıtı sil</DeleteAction>
         </div>}
-        {!post.hiddenAt && <div className="flex flex-wrap items-start gap-1">
+        {!post.hiddenAt && !own && <div className="flex flex-wrap items-start gap-1">
           <ReportButton targetType="POST" targetId={post.id} label="Yanıtı bildir" />
-          {!own && <ReportButton targetType="USER" targetId={post.authorId} label="Yanıt yazarını bildir" />}
+          <ReportButton targetType="USER" targetId={post.authorId} label="Yanıt yazarını bildir" />
         </div>}
       </OptionsTray>}
     </Card>
