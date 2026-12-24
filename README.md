@@ -104,7 +104,7 @@ To test from a phone on the same local network:
 npm run dev -- --host 0.0.0.0
 ```
 
-Active frontend application routes: `/`, `/yolculuklar`, `/askida-bilet`, `/barinma`, `/forum`, and `/profil` (unknown routes render the shared 404 page).
+Active frontend application routes: `/`, `/yolculuklar`, `/askida-bilet`, `/barinma`, `/forum`, `/profil`, `/giris`, `/kayit`, `/dogrula`, `/moderasyon`, and `/yonetim` (unknown routes render the shared 404 page).
 
 ## Environment Variables (`backend/.env`)
 
@@ -164,7 +164,7 @@ Production runs on Render (API + static frontend) and Neon PostgreSQL, deploying
 
 ## Documentation Index
 
-- **Project Planning & Requirements:** [Charter_v1.1.md](docs/Charter_v1.1.md) · [Plan_v1.2.md](docs/Plan_v1.2.md) · [RequirementsSpec.md](docs/RequirementsSpec.md) · [databaseplan.md](docs/databaseplan.md) · [DemoScript.md](docs/DemoScript.md) · [DemoData.md](docs/DemoData.md)
-- **API Reference & Backend Features:** [ApiDocumentation.md](docs/ApiDocumentation.md) · [AuthBackend.md](docs/AuthBackend.md) · [TripBackend.md](docs/TripBackend.md) · [RideCompletion.md](docs/RideCompletion.md) · [BookingBackend.md](docs/BookingBackend.md) · [Waitlist.md](docs/Waitlist.md) · [HousingBackend.md](docs/HousingBackend.md) · [ForumBackend.md](docs/ForumBackend.md) · [ForumSearch.md](docs/ForumSearch.md) · [UserReports.md](docs/UserReports.md) · [NotificationBackend.md](docs/NotificationBackend.md) · [NotificationEvents.md](docs/NotificationEvents.md)
-- **Frontend Modules:** [TripPages.md](docs/TripPages.md) · [BookingPages.md](docs/BookingPages.md) · [HousingPages.md](docs/HousingPages.md) · [ForumPages.md](docs/ForumPages.md) · [NotificationBell.md](docs/NotificationBell.md)
+- **Project Planning & Specifications:** [Charter_v1.1.md](docs/Charter_v1.1.md) · [Plan_v1.2.md](docs/Plan_v1.2.md) · [RequirementsSpec.md](docs/RequirementsSpec.md) · [RequirementsAnalysis.md](docs/RequirementsAnalysis.md) · [DesignSpec.md](docs/DesignSpec.md) · [databaseplan.md](docs/databaseplan.md) · [DemoScript.md](docs/DemoScript.md) · [DemoData.md](docs/DemoData.md)
+- **API Reference & Backend Features:** [ApiDocumentation.md](docs/ApiDocumentation.md) · [AuthBackend.md](docs/AuthBackend.md) · [RoleChecks.md](docs/RoleChecks.md) · [TripBackend.md](docs/TripBackend.md) · [RideCompletion.md](docs/RideCompletion.md) · [BookingBackend.md](docs/BookingBackend.md) · [Waitlist.md](docs/Waitlist.md) · [PaymentRelease.md](docs/PaymentRelease.md) · [Refunds.md](docs/Refunds.md) · [FundingRequests.md](docs/FundingRequests.md) · [RideHistoryAndNoShows.md](docs/RideHistoryAndNoShows.md) · [RatingsBackend.md](docs/RatingsBackend.md) · [HousingBackend.md](docs/HousingBackend.md) · [ForumBackend.md](docs/ForumBackend.md) · [ForumSearch.md](docs/ForumSearch.md) · [UserReports.md](docs/UserReports.md) · [ModerationBackend.md](docs/ModerationBackend.md) · [AdminOverview.md](docs/AdminOverview.md) · [NotificationBackend.md](docs/NotificationBackend.md) · [NotificationEvents.md](docs/NotificationEvents.md)
+- **Frontend Modules:** [AuthPages.md](docs/AuthPages.md) · [LoginPage.md](docs/LoginPage.md) · [TripPages.md](docs/TripPages.md) · [BookingPages.md](docs/BookingPages.md) · [RatingAndNoShowScreens.md](docs/RatingAndNoShowScreens.md) · [HousingPages.md](docs/HousingPages.md) · [ForumPages.md](docs/ForumPages.md) · [ModerationPages.md](docs/ModerationPages.md) · [NotificationBell.md](docs/NotificationBell.md)
 - **AI & Operations:** [AiProvider.md](docs/AiProvider.md) · [AiFlagging.md](docs/AiFlagging.md) · [AiForumSearch.md](docs/AiForumSearch.md) · [CloudSetup.md](docs/CloudSetup.md) · [SpeedAndLoadChecks.md](docs/SpeedAndLoadChecks.md)
