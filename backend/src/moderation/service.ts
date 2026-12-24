@@ -189,9 +189,23 @@ function sameTargetFilter(row: {
   return null;
 }
 
-export async function listModerationCases(rawQuery: unknown) {
+function excludeSelfCasesForModerator(actor: ModeratorActor): Prisma.ModerationCaseWhereInput {
+  if (actor.role === 'ADMIN') return {};
+  return {
+    AND: [
+      { OR: [{ targetUserId: null }, { targetUserId: { not: actor.id } }] },
+      { OR: [{ targetTripId: null }, { targetTrip: { driverId: { not: actor.id } } }] },
+      { OR: [{ targetHousingId: null }, { targetHousing: { authorId: { not: actor.id } } }] },
+      { OR: [{ targetPostId: null }, { targetPost: { authorId: { not: actor.id } } }] },
+    ],
+  };
+}
+
+export async function listModerationCases(actor: ModeratorActor, rawQuery: unknown) {
   const query = parseListQuery(rawQuery);
+  const visibility = excludeSelfCasesForModerator(actor);
   const where: Prisma.ModerationCaseWhereInput = {
+    ...visibility,
     ...(query.status === 'ALL' ? {} : { status: query.status }),
     ...(query.source ? { source: query.source } : {}),
     ...(query.aiUnavailable !== undefined ? { aiUnavailable: query.aiUnavailable } : {}),
@@ -213,11 +227,11 @@ export async function listModerationCases(rawQuery: unknown) {
       skip: (query.page - 1) * PAGE_SIZE,
       take: PAGE_SIZE + 1,
     }),
-    prisma.moderationCase.count({ where: { status: 'ACTIVE' } }),
-    prisma.moderationCase.count({ where: { status: 'ACTIVE', source: 'USER' } }),
-    prisma.moderationCase.count({ where: { status: 'ACTIVE', source: 'AI', aiUnavailable: false } }),
-    prisma.moderationCase.count({ where: { status: 'ACTIVE', source: 'AI', aiUnavailable: true } }),
-    prisma.moderationCase.count({ where: { status: 'SOLVED' } }),
+    prisma.moderationCase.count({ where: { ...visibility, status: 'ACTIVE' } }),
+    prisma.moderationCase.count({ where: { ...visibility, status: 'ACTIVE', source: 'USER' } }),
+    prisma.moderationCase.count({ where: { ...visibility, status: 'ACTIVE', source: 'AI', aiUnavailable: false } }),
+    prisma.moderationCase.count({ where: { ...visibility, status: 'ACTIVE', source: 'AI', aiUnavailable: true } }),
+    prisma.moderationCase.count({ where: { ...visibility, status: 'SOLVED' } }),
   ]);
 
   const hasMore = rows.length > PAGE_SIZE;
@@ -237,11 +251,19 @@ export async function listModerationCases(rawQuery: unknown) {
   };
 }
 
-export async function getModerationCase(rawId: unknown) {
+export async function getModerationCase(actor: ModeratorActor, rawId: unknown) {
   const id = parseCaseId(rawId);
   const row = await prisma.moderationCase.findUnique({ where: { id }, include: caseInclude });
   if (!row) {
     throw new ApiError(404, 'CASE_NOT_FOUND', 'Moderasyon kaydı bulunamadı.');
+  }
+  const affectedUser = getAffectedUser(row);
+  if (actor.role !== 'ADMIN' && affectedUser && affectedUser.id === actor.id) {
+    throw new ApiError(
+      403,
+      'CANNOT_SANCTION_SELF',
+      'Kendi hesabınızı veya içeriğinizi ilgilendiren moderasyon kaydını görüntüleyemezsiniz.',
+    );
   }
 
   const targetFilter = sameTargetFilter(row);
@@ -297,15 +319,19 @@ function buildNotificationText(action: ModerationAction, row: LoadedCase, note: 
   return `Hesabınız topluluk kuralları ihlali nedeniyle askıya alındı.${suffix}`;
 }
 
-function ensureCanSanction(actor: ModeratorActor, affected: { id: string; role: UserRole }, action: 'WARN_USER' | 'SUSPEND_USER') {
+function ensureCanSanction(
+  actor: ModeratorActor,
+  affected: { id: string; role: UserRole },
+  _action: 'HIDE_CONTENT' | 'WARN_USER' | 'SUSPEND_USER',
+) {
   if (affected.id === actor.id) {
-    throw new ApiError(403, 'CANNOT_SANCTION_SELF', 'Kendi hesabınız üzerinde yaptırım uygulayamazsınız.');
+    throw new ApiError(403, 'CANNOT_SANCTION_SELF', 'Kendi hesabınız veya içeriğiniz üzerinde işlem yapamazsınız.');
   }
   if (affected.role === 'ADMIN') {
     throw new ApiError(403, 'CANNOT_SANCTION_ROLE', 'Yönetici hesapları üzerinde bu işlem yapılamaz.');
   }
-  if (action === 'SUSPEND_USER' && affected.role === 'MODERATOR' && actor.role !== 'ADMIN') {
-    throw new ApiError(403, 'CANNOT_SANCTION_ROLE', 'Başka bir moderatör hesabını yalnızca yönetici askıya alabilir.');
+  if (affected.role === 'MODERATOR' && actor.role !== 'ADMIN') {
+    throw new ApiError(403, 'CANNOT_SANCTION_ROLE', 'Başka bir moderatör hesabı üzerinde yalnızca yönetici işlem yapabilir.');
   }
 }
 
@@ -335,8 +361,18 @@ export async function resolveModerationCase(actor: ModeratorActor, rawId: unknow
     const now = new Date();
     const resolution = ACTION_TO_RESOLUTION[input.action];
     const affectedUser = getAffectedUser(current);
+    if (affectedUser && affectedUser.id === actor.id) {
+      throw new ApiError(
+        403,
+        'CANNOT_SANCTION_SELF',
+        'Kendi hesabınızı veya içeriğinizi ilgilendiren moderasyon kaydını çözümleyemezsiniz.',
+      );
+    }
 
     if (input.action === 'HIDE_CONTENT') {
+      if (affectedUser) {
+        ensureCanSanction(actor, affectedUser, input.warnUser ? 'WARN_USER' : 'HIDE_CONTENT');
+      }
       if (current.targetPost) {
         if (!current.targetPost.hiddenAt) {
           await tx.forumPost.update({ where: { id: current.targetPost.id }, data: { hiddenAt: now } });
@@ -355,9 +391,6 @@ export async function resolveModerationCase(actor: ModeratorActor, rawId: unknow
         throw new ApiError(409, 'TARGET_UNAVAILABLE', 'Gizlenecek hedef içerik artık mevcut değil.');
       }
 
-      if (input.warnUser && affectedUser) {
-        ensureCanSanction(actor, affectedUser, 'WARN_USER');
-      }
       if (affectedUser && affectedUser.id !== actor.id) {
         await createNotification(
           {
@@ -389,7 +422,13 @@ export async function resolveModerationCase(actor: ModeratorActor, rawId: unknow
       if (!affectedUser) {
         throw new ApiError(409, 'TARGET_UNAVAILABLE', 'Askıya alınacak kullanıcı bulunamadı.');
       }
-      ensureCanSanction(actor, affectedUser, 'SUSPEND_USER');
+      const lockedUsers = await tx.$queryRaw<{ id: string; role: string }[]>`
+        SELECT id, role::text AS role FROM users WHERE id = ${affectedUser.id}::uuid FOR UPDATE
+      `;
+      if (!lockedUsers.length) {
+        throw new ApiError(409, 'TARGET_UNAVAILABLE', 'Askıya alınacak kullanıcı bulunamadı.');
+      }
+      ensureCanSanction(actor, { id: lockedUsers[0].id, role: lockedUsers[0].role as UserRole }, 'SUSPEND_USER');
       await tx.user.update({ where: { id: affectedUser.id }, data: { status: 'SUSPENDED' } });
 
       if (input.hideContent) {

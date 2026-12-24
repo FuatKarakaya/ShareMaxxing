@@ -365,6 +365,7 @@ model Payment {
   providerPaymentId     String?         @unique @map("provider_payment_id")
   providerTransactionId String?         @unique @map("provider_transaction_id")
   providerRefundId      String?         @map("provider_refund_id")
+  checkoutTokens        String[]        @default([]) @map("checkout_tokens")
   idempotencyKey        String          @unique @map("idempotency_key") @db.Uuid
   status                PaymentStatus   @default(CREATED)
   failureCode           String?         @map("failure_code")

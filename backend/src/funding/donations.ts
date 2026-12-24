@@ -4,7 +4,7 @@ import { expireStaleReservations, lockTrip, RESERVATION_MINUTES } from '../booki
 import { ApiError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
 import type { PaymentProvider } from '../payments/provider';
-import { openPaymentPage, type PaymentPageRequest } from '../payments/service';
+import { openPaymentPage, recordCheckoutToken, type PaymentPageRequest } from '../payments/service';
 import { markBooked, refreshWaitlist, seatsOfferedToOthers } from '../waitlist/service';
 import { isLiveFundedBooking, releaseFundingHold, SEAT_HOLDING } from './holds';
 import { expireStaleRequests } from './service';
@@ -119,6 +119,7 @@ export async function fundRequest(
     }
     throw new ApiError(502, 'PAYMENT_PROVIDER_ERROR', result.message);
   }
+  await recordCheckoutToken(payment.id, result.token);
   return { paymentId: payment.id, paymentPageUrl: result.paymentPageUrl };
 }
 

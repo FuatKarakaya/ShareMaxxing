@@ -12,7 +12,7 @@ export function createModerationRouter(): Router {
 
   router.get('/cases', async (req, res, next) => {
     try {
-      res.json(await listModerationCases(req.query));
+      res.json(await listModerationCases(res.locals.user, req.query));
     } catch (error) {
       next(error);
     }
@@ -20,7 +20,7 @@ export function createModerationRouter(): Router {
 
   router.get('/cases/:id', async (req, res, next) => {
     try {
-      res.json(await getModerationCase(req.params.id));
+      res.json(await getModerationCase(res.locals.user, req.params.id));
     } catch (error) {
       next(error);
     }

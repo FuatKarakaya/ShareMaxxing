@@ -1,4 +1,5 @@
 import express, { Router, type Request } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { authenticate } from '../auth/middleware';
 import { ApiError } from '../lib/errors';
 import { FakePaymentProvider } from './fake-provider';
@@ -34,6 +35,13 @@ export function clientIp(req: Request) {
 
 export function createPaymentRouter(getProvider: () => PaymentProvider): Router {
   const router = Router();
+  const callbackLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 120,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: { code: 'RATE_LIMITED', message: 'Çok fazla istek. Lütfen daha sonra tekrar deneyin.' } },
+  });
 
   const provider = () => requireProvider(getProvider);
 
@@ -75,7 +83,7 @@ export function createPaymentRouter(getProvider: () => PaymentProvider): Router 
   });
 
   // iyzico sends the user's browser here with the checkout token (form POST, no login).
-  router.post('/callback/:paymentId', express.urlencoded({ extended: false, limit: '4kb' }), async (req, res) => {
+  router.post('/callback/:paymentId', callbackLimit, express.urlencoded({ extended: false, limit: '4kb' }), async (req, res) => {
     const token = typeof req.body?.token === 'string' ? req.body.token : undefined;
     res.redirect(303, resultUrl(await callback(req.params.paymentId, token)));
   });
