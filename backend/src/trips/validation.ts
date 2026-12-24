@@ -49,9 +49,16 @@ export interface UpdateTripInput {
   contactDetails?: string | null;
 }
 
+const UUID_FIELD_LABELS: Record<string, string> = {
+  tripId: 'Yolculuk kimliği',
+  bookingId: 'Rezervasyon kimliği',
+  requestId: 'Talep kimliği',
+};
+
 export function parseUuid(value: unknown, field: string): string {
   if (typeof value !== 'string' || !UUID_REGEX.test(value)) {
-    throw new ApiError(400, 'VALIDATION_ERROR', `${field} geçerli bir kimlik olmalıdır.`);
+    const label = UUID_FIELD_LABELS[field] ?? field;
+    throw new ApiError(400, 'VALIDATION_ERROR', `${label} geçerli bir kimlik olmalıdır.`);
   }
   return value.toLowerCase();
 }

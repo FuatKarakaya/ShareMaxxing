@@ -8,10 +8,13 @@ const istanbul = { code: 34, name: 'İstanbul' }
 const ankara = { code: 6, name: 'Ankara' }
 const izmir = { code: 35, name: 'İzmir' }
 
+// Keep the trip in the future whatever day the tests run, so cancel buttons stay visible.
+const futureDeparture = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+
 const openTrip = {
   id: 'trip-open',
   status: 'PUBLISHED',
-  departureAt: '2026-12-20T09:00:00.000Z',
+  departureAt: futureDeparture,
   seatCapacity: 3,
   occupiedSeats: 1,
   freeSeats: 2,
@@ -58,7 +61,7 @@ const pendingBooking: TestBooking = {
   createdAt: '2026-11-16T15:00:00.000Z',
   trip: {
     id: 'trip-open',
-    departureAt: '2026-12-20T09:00:00.000Z',
+    departureAt: futureDeparture,
     status: 'PUBLISHED',
     originCity: istanbul,
     destinationCity: ankara,

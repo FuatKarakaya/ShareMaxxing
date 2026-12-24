@@ -57,13 +57,13 @@ async function listNotifications(token: string) {
   }>;
 }
 
-function makeSuccessProvider(bookingId: string, amountMinor: bigint): PaymentProvider {
+function makeSuccessProvider(bookingId: string, amountMinor: bigint, fixedToken = `tok-${randomUUID()}`): PaymentProvider {
   return {
     name: 'fake',
     async startCheckout() {
       return {
         ok: true,
-        token: `tok-${randomUUID()}`,
+        token: fixedToken,
         paymentPageUrl: 'https://sandbox.iyzipay.com/mock-checkout',
       };
     },
@@ -268,7 +268,7 @@ test('emits payment HELD, late-expired, and anonymous askıda bilet FUNDING noti
   const bookingId1 = book1.body.booking.id as string;
   await prisma.notification.deleteMany({ where: { recipient: { email: { startsWith: prefix } } } });
 
-  const provider1 = makeSuccessProvider(bookingId1, 22000n);
+  const provider1 = makeSuccessProvider(bookingId1, 22000n, 'tok-valid');
   const checkout1 = await startCheckout(provider1, passenger.id, bookingId1, {
     ip: '127.0.0.1',
     apiOrigin: 'http://localhost:3001',
@@ -285,7 +285,7 @@ test('emits payment HELD, late-expired, and anonymous askıda bilet FUNDING noti
   await prisma.notification.deleteMany({ where: { recipient: { email: { startsWith: prefix } } } });
   const book2 = await api.post('/api/bookings').auth(otherPassenger.token, { type: 'bearer' }).send({ tripId: trip.id }).expect(201);
   const bookingId2 = book2.body.booking.id as string;
-  const provider2 = makeSuccessProvider(bookingId2, 22000n);
+  const provider2 = makeSuccessProvider(bookingId2, 22000n, 'tok-late');
   const checkout2 = await startCheckout(provider2, otherPassenger.id, bookingId2, {
     ip: '127.0.0.1',
     apiOrigin: 'http://localhost:3001',
@@ -325,7 +325,7 @@ test('emits payment HELD, late-expired, and anonymous askıda bilet FUNDING noti
   });
   // The donor pays through the funding flow (WBS-13.1); the callback sends both notices.
   let fundedBookingId = '';
-  const provider3 = makeSuccessProvider('', 22000n);
+  const provider3 = makeSuccessProvider('', 22000n, 'tok-funded');
   const startFunded = provider3.startCheckout.bind(provider3);
   provider3.startCheckout = async checkoutRequest => {
     fundedBookingId = checkoutRequest.bookingId;

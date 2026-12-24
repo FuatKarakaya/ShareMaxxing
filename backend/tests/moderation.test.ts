@@ -447,12 +447,35 @@ describe('moderation actions', () => {
       data: { source: 'USER', reporterId: studentId, targetUserId: secondAdminId, reason: 'Admin raporu' },
     });
 
-    // Moderator cannot warn/suspend self, cannot suspend peer moderator, cannot sanction admin.
+    // Moderator cannot warn/suspend/dismiss/view self, cannot warn/suspend peer moderator, cannot sanction/hide admin.
     await modPost(`/api/moderation/cases/${selfCase.id}/resolve`, { action: 'WARN_USER' }, moderatorToken).expect(403);
     await modPost(`/api/moderation/cases/${selfCase.id}/resolve`, { action: 'SUSPEND_USER' }, moderatorToken).expect(403);
+    await modPost(`/api/moderation/cases/${selfCase.id}/resolve`, { action: 'DISMISS', resolveRelated: true }, moderatorToken).expect(403);
+    await modGet(`/api/moderation/cases/${selfCase.id}`, moderatorToken).expect(403);
+    const modList = await modGet('/api/moderation/cases?status=ACTIVE', moderatorToken).expect(200);
+    expect(modList.body.cases.some((item: { id: string }) => item.id === selfCase.id)).toBe(false);
+    // Admin retains visibility of cases targeting a moderator.
+    await modGet(`/api/moderation/cases/${selfCase.id}`, adminToken).expect(200);
+
+    await modPost(`/api/moderation/cases/${modPeerCase.id}/resolve`, { action: 'WARN_USER' }, moderatorToken).expect(403);
     await modPost(`/api/moderation/cases/${modPeerCase.id}/resolve`, { action: 'SUSPEND_USER' }, moderatorToken).expect(403);
     await modPost(`/api/moderation/cases/${adminCase.id}/resolve`, { action: 'WARN_USER' }, moderatorToken).expect(403);
     await modPost(`/api/moderation/cases/${adminCase.id}/resolve`, { action: 'SUSPEND_USER' }, moderatorToken).expect(403);
+
+    // Moderator cannot hide an admin's content even without warning the user.
+    const adminPost = await prisma.forumPost.create({
+      data: { authorId: secondAdminId, kind: 'QUESTION', categoryId, title: 'Yönetici duyurusu', body: 'Resmi duyuru.' },
+    });
+    const adminPostCase = await prisma.moderationCase.create({
+      data: { source: 'USER', reporterId: studentId, targetPostId: adminPost.id, reason: 'Admin gönderi testi' },
+    });
+    try {
+      await modPost(`/api/moderation/cases/${adminPostCase.id}/resolve`, { action: 'HIDE_CONTENT', warnUser: false }, moderatorToken).expect(403);
+      expect((await prisma.forumPost.findUniqueOrThrow({ where: { id: adminPost.id } })).hiddenAt).toBeNull();
+    } finally {
+      await prisma.moderationCase.delete({ where: { id: adminPostCase.id } });
+      await prisma.forumPost.delete({ where: { id: adminPost.id } });
+    }
 
     // Admin cannot suspend another admin, but can suspend a moderator.
     await modPost(`/api/moderation/cases/${adminCase.id}/resolve`, { action: 'SUSPEND_USER' }, adminToken).expect(403);

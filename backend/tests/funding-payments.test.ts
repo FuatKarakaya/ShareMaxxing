@@ -380,6 +380,23 @@ test('a driver cancelling the trip ends a funded request and refunds its donor',
     .body.donation.status).toBe('REFUNDED');
 });
 
+test('a bogus callback token cannot fail a donor payment or release its funding hold (F-05)', async () => {
+  const { requestId } = await openRequest();
+  const donor = await createUser();
+  const { paymentId } = await startFunding(donor, requestId);
+
+  const bogus = await api.post(`/api/payments/callback/${paymentId}`).type('form').send({ token: 'bogus-token' }).expect(303);
+  const bogusUrl = new URL(bogus.headers.location);
+  expect(bogusUrl.searchParams.get('code')).toBe('INVALID_TOKEN');
+  expect(await requestStatus(requestId)).toBe('FUNDING');
+  expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('PENDING');
+
+  const ok = await finishPayment(paymentId);
+  expect(ok.searchParams.get('status')).toBe('success');
+  expect(await requestStatus(requestId)).toBe('FUNDED');
+  expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('HELD');
+});
+
 test('the ledger balances for every payment in this file', async () => {
   expect(paymentIds.length).toBeGreaterThan(5);
   expect(await findLedgerMismatches(paymentIds)).toEqual([]);

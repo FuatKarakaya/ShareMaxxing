@@ -187,6 +187,42 @@ test('a callback without a token or for an unknown payment fails safely', async 
   expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('PENDING');
 });
 
+test('a callback with a bogus or cross-payment token cannot fail a PENDING payment (F-05)', async () => {
+  const victim = await pendingBooking();
+  const { paymentId, checkoutToken } = await startPayment(victim.passenger.token, victim.bookingId);
+  const attacker = await pendingBooking();
+  const other = await startPayment(attacker.passenger.token, attacker.bookingId);
+  provider.setOutcome(other.checkoutToken, 'declined');
+
+  expect(redirectParams(await callback(paymentId, 'bogus-unrecognized-token')).code).toBe('INVALID_TOKEN');
+  expect(redirectParams(await callback(paymentId, other.checkoutToken)).code).toBe('INVALID_TOKEN');
+  expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('PENDING');
+
+  // The genuine token still succeeds cleanly.
+  expect(redirectParams(await callback(paymentId, checkoutToken))).toEqual({ bookingId: victim.bookingId, status: 'success' });
+  expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe('HELD');
+});
+
+test('a declined older checkout tab does not kill a newer active tab for the same payment (F-05)', async () => {
+  const { passenger, bookingId } = await pendingBooking();
+  const tab1 = await startPayment(passenger.token, bookingId);
+  const tab2 = await startPayment(passenger.token, bookingId);
+  expect(tab2.paymentId).toBe(tab1.paymentId);
+  expect(tab2.checkoutToken).not.toBe(tab1.checkoutToken);
+
+  provider.setOutcome(tab1.checkoutToken, 'declined');
+  expect(redirectParams(await callback(tab1.paymentId, tab1.checkoutToken))).toEqual({
+    bookingId,
+    status: 'pending',
+    code: 'SUPERSEDED_CHECKOUT',
+  });
+  expect((await prisma.payment.findUniqueOrThrow({ where: { id: tab1.paymentId } })).status).toBe('PENDING');
+
+  expect(redirectParams(await callback(tab2.paymentId, tab2.checkoutToken))).toEqual({ bookingId, status: 'success' });
+  expect((await prisma.payment.findUniqueOrThrow({ where: { id: tab2.paymentId } })).status).toBe('HELD');
+  expect(await ledgerTypes(tab2.paymentId)).toEqual([['PAYMENT', 40000n], ['HOLD', 40000n]]);
+});
+
 test('a payment that arrives after the reservation expired does not confirm the seat and is refunded', async () => {
   const { passenger, bookingId } = await pendingBooking();
   const { paymentId, checkoutToken } = await startPayment(passenger.token, bookingId);

@@ -349,3 +349,25 @@ test('shows noShowCount on profiles and history shortcut on own profile', async 
   expect(await screen.findByText('1 kayıt')).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /Geçmiş ve değerlendirmeler/ })).toBeNull()
 })
+
+test('hides the no-show report button once a completed ride is mutually rated', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = String(input)
+    if (url === '/api/auth/login') return json({ accessToken: 'token', user: userProfile })
+    if (url.startsWith('/api/ride-history')) {
+      return json({
+        rides: [{ ...completedRide, myRatingSubmitted: true, bothRated: true, canReportNoShow: true }],
+        summary,
+        page: 1,
+        hasMore: false,
+      })
+    }
+    return json({ error: { message: 'Not mocked' } }, 404)
+  })
+
+  await signIn('mert.demo@itu.edu.tr', 'password')
+  open('/yolculuklar/gecmis')
+
+  expect(await screen.findByText('Karşılıklı değerlendirildi')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Gelmedi bildir' })).toBeNull()
+})

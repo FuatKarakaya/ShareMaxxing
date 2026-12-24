@@ -186,9 +186,9 @@ function ListingDetail() {
           <DeleteAction onDelete={async () => { await contentRequest(`/housing/${row.id}`, { method: 'DELETE' }); navigate('/barinma') }}>İlanı sil</DeleteAction>
         </div>
       </div>}
-      {!row.hiddenAt && <div className="flex flex-col items-start gap-1 px-2">
+      {!row.hiddenAt && !owner && <div className="flex flex-col items-start gap-1 px-2">
         <ReportButton key={row.id} targetType="HOUSING" targetId={row.id} label="İlanı bildir" />
-        {row.authorId !== session?.user.id && <ReportButton key={row.authorId} targetType="USER" targetId={row.authorId} label="İlan sahibini bildir" />}
+        <ReportButton key={row.authorId} targetType="USER" targetId={row.authorId} label="İlan sahibini bildir" />
       </div>}
       {action.error && <Alert variant="error" title="İlan güncellenemedi">{action.error}</Alert>}
     </aside>
