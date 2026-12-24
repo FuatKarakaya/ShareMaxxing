@@ -118,8 +118,14 @@ test('submits keyword search, preserves filters on pagination, and clears it', a
   expect(calls.at(-1)?.path).toBe('/api/forum/questions?page=1&categoryId=category-1')
 })
 
-test('can cancel or submit a report from the question detail', async () => {
+test('can cancel or submit a report from another student question detail and hides report on own question', async () => {
   const user = userEvent.setup()
+  open('/forum/question-1')
+  expect(await screen.findByRole('heading', { name: base.title })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Soruyu bildir' })).toBeNull()
+
+  cleanup()
+  question = { ...base, authorId: 'other', author: { id: 'other', displayName: 'Diğer Öğrenci' } }
   open('/forum/question-1')
   await user.click(await screen.findByRole('button', { name: 'Soruyu bildir' }))
   await user.click(screen.getByRole('button', { name: 'Vazgeç' }))

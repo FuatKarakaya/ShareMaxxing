@@ -258,3 +258,12 @@ test('reports the trip from its detail page', async () => {
   expect(await screen.findByText('Bildiriminiz moderasyon ekibine iletildi.')).toBeVisible()
   expect(calls.find(c => c.path === '/api/reports')?.headers.get('Authorization')).toBe('Bearer test-token')
 })
+
+test('clicking a popular route pill triggers trip search immediately', async () => {
+  const user = userEvent.setup()
+  open('/yolculuklar')
+  await user.click(await screen.findByRole('button', { name: 'Hızlı seçim: İstanbul – Ankara' }))
+  const links = await screen.findAllByRole('link', { name: 'İstanbul → Ankara' })
+  expect(links).toHaveLength(2)
+  expect(calls.some(c => c.path === '/api/trips?originCityCode=34&destinationCityCode=6')).toBe(true)
+})

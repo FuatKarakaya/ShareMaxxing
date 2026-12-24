@@ -283,8 +283,16 @@ function TripSearch() {
                 type="button"
                 aria-label={`Hızlı seçim: ${origin.name} – ${destination.name}`}
                 onClick={() => {
-                  setOriginCityCode(String(origin.code))
-                  setDestinationCityCode(String(destination.code))
+                  const nextOrigin = String(origin.code)
+                  const nextDestination = String(destination.code)
+                  setOriginCityCode(nextOrigin)
+                  setDestinationCityCode(nextDestination)
+                  setSearchError('')
+                  setParams({
+                    originCityCode: nextOrigin,
+                    destinationCityCode: nextDestination,
+                    ...(dateFilter ? { date: dateFilter } : {}),
+                  })
                 }}
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-sm font-semibold text-white ring-1 ring-inset ring-white/20 transition-colors hover:bg-mint hover:text-brand-900 hover:ring-mint"
               >
@@ -510,9 +518,11 @@ function TripDetail() {
             />
           )}
 
-          <div className="mt-6">
-            <ReportButton key={trip.id} targetType="TRIP" targetId={trip.id} label="Yolculuğu bildir" />
-          </div>
+          {!isDriver && (
+            <div className="mt-6">
+              <ReportButton key={trip.id} targetType="TRIP" targetId={trip.id} label="Yolculuğu bildir" />
+            </div>
+          )}
         </div>
       </Card>
 

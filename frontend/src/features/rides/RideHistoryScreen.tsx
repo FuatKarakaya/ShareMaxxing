@@ -342,7 +342,7 @@ export function RideHistoryScreen() {
                       </Button>
                     )}
 
-                    {(item.canReportNoShow || item.noShowReportedByMe) && (
+                    {((item.canReportNoShow && !item.bothRated) || item.noShowReportedByMe) && (
                       <Button
                         variant={item.noShowReportedByMe ? 'secondary' : 'danger'}
                         aria-expanded={noShowOpen}
