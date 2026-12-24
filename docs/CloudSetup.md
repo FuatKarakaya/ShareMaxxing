@@ -35,6 +35,7 @@ API only when `backend/` changes.
 | `NODE_ENV` | API | `production`. The API then uses iyzico and never the fake payment page |
 | `PAYMENT_PROVIDER`, `IYZICO_BASE_URL` | API | `iyzico` and the iyzico sandbox address |
 | `IYZICO_API_KEY`, `IYZICO_SECRET_KEY` | API | iyzico sandbox keys. Entered in the Render Dashboard only. Without them only `/api/payments` answers 503 |
+| `SMTP_URL`, `MAIL_FROM` | API | Brevo SMTP on port 2525 (`smtp://LOGIN:KEY@smtp-relay.brevo.com:2525`) and a sender address verified in Brevo. Entered in the Render Dashboard only. Without them sign-up works but no verification code is sent |
 | `VITE_API_BASE_URL` | Website | Address of the API followed by `/api` |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | API | AI provider, see [AiProvider.md](AiProvider.md). Added by hand under **Environment** in the Render Dashboard, not through `render.yaml` |
 
@@ -65,6 +66,7 @@ Sample users are not created automatically. Demo data is loaded separately
   up, which takes about one minute. Open the site a few minutes before a demo
   or a test.
 - The free API cannot send email through SMTP ports 25, 465 and 587. The
-  verification email (WBS-1.2) needs a mail provider that offers another port,
-  such as 2525, or an HTTP API.
+  verification email (WBS-1.2) therefore goes through Brevo on port 2525.
+  If a code does not arrive, the API log shows `VERIFICATION_EMAIL_UNAVAILABLE`
+  with the error code (for example `EAUTH` for a wrong key).
 - The live database is shared. Do not run `db:reset` or the mock seed against it.

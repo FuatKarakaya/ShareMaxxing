@@ -23,8 +23,10 @@ export function createAuthRouter(sendCode: SendVerificationCode = sendVerificati
     try {
       await sendCode(email, code);
       return true;
-    } catch {
-      console.warn('VERIFICATION_EMAIL_UNAVAILABLE');
+    } catch (error) {
+      // Log only the error code (e.g. EAUTH, ETIMEDOUT, 535), never the address or the code.
+      const { code, responseCode } = (error ?? {}) as { code?: string; responseCode?: number };
+      console.warn('VERIFICATION_EMAIL_UNAVAILABLE', code ?? responseCode ?? (error instanceof Error ? error.message : 'unknown'));
       return false;
     }
   }
