@@ -729,10 +729,45 @@ function EditorPreview({ origin, destination, date, time, seats, priceTl }: { or
   )
 }
 
+function toLocalDateInput(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function toLocalTimeInput(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+function parseLocalDateTime(dateValue: string, timeValue: string): Date | null {
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue)
+  const timeMatch = /^(\d{2}):(\d{2})$/.exec(timeValue)
+  if (!dateMatch || !timeMatch) return null
+  const year = Number(dateMatch[1])
+  const month = Number(dateMatch[2])
+  const day = Number(dateMatch[3])
+  const hour = Number(timeMatch[1])
+  const minute = Number(timeMatch[2])
+  const parsed = new Date(year, month - 1, day, hour, minute, 0, 0)
+  if (
+    Number.isNaN(parsed.getTime())
+    || parsed.getFullYear() !== year
+    || parsed.getMonth() !== month - 1
+    || parsed.getDate() !== day
+    || parsed.getHours() !== hour
+    || parsed.getMinutes() !== minute
+  ) {
+    return null
+  }
+  return parsed
+}
+
 function TripEditor({ trip }: { trip?: TripItem }) {
   const cities = useResource<{ cities: City[] }>('/cities')
-  const initialDate = trip ? trip.departureAt.slice(0, 10) : ''
-  const initialTime = trip ? trip.departureAt.slice(11, 16) : ''
+  const initialDate = trip ? toLocalDateInput(trip.departureAt) : ''
+  const initialTime = trip ? toLocalTimeInput(trip.departureAt) : ''
   const initialPriceTl = trip ? String(trip.priceMinor / 100) : ''
 
   const [originCityCode, setOriginCityCode] = useState(trip ? String(trip.originCity.code) : String(ISTANBUL_CITY_CODE))
@@ -764,8 +799,8 @@ function TripEditor({ trip }: { trip?: TripItem }) {
       setFormError('Kalkış tarihi ve saati girilmelidir.')
       return null
     }
-    const departure = new Date(`${departureDate}T${departureTime}:00.000Z`)
-    if (Number.isNaN(departure.getTime())) {
+    const departure = parseLocalDateTime(departureDate, departureTime)
+    if (!departure) {
       setFormError('Geçerli bir kalkış tarih ve saati girin.')
       return null
     }
