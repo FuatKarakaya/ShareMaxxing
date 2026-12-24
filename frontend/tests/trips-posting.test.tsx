@@ -149,9 +149,19 @@ test('publishes a valid trip and returns to my trips list', async () => {
   await screen.findByRole('heading', { name: 'İstanbul → İzmir' })
   const created = calls.find((c) => c.method === 'POST' && c.path === '/api/trips')
   expect(created?.headers.get('Authorization')).toBe('Bearer test-token')
+  const expectedDepartureAt = new Date(
+    inTwoWeeks.getFullYear(),
+    inTwoWeeks.getMonth(),
+    inTwoWeeks.getDate(),
+    9,
+    30,
+    0,
+    0,
+  ).toISOString()
   expect(created?.body).toMatchObject({
     originCityCode: 34,
     destinationCityCode: 35,
+    departureAt: expectedDepartureAt,
     seatCapacity: 4,
     priceMinor: 55000,
     description: 'İzmir otogara gidiyorum.',
@@ -186,6 +196,11 @@ test('edits own trip, keeps frozen fields unset when unchanged, and escapes text
   const user = userEvent.setup()
   open('/yolculuklar/trip-1/duzenle')
   const desc = await screen.findByLabelText(/^Yolculuk açıklaması/)
+  const expectedLocalDate = new Date(trip.departureAt)
+  const expectedDateStr = `${expectedLocalDate.getFullYear()}-${String(expectedLocalDate.getMonth() + 1).padStart(2, '0')}-${String(expectedLocalDate.getDate()).padStart(2, '0')}`
+  const expectedTimeStr = `${String(expectedLocalDate.getHours()).padStart(2, '0')}:${String(expectedLocalDate.getMinutes()).padStart(2, '0')}`
+  expect(screen.getByLabelText(/^Kalkış tarihi/)).toHaveValue(expectedDateStr)
+  expect(screen.getByLabelText(/^Kalkış saati/)).toHaveValue(expectedTimeStr)
   await user.clear(desc)
   await user.type(desc, '<script>alert(1)</script>')
   await user.click(screen.getByRole('button', { name: 'Değişiklikleri kaydet' }))

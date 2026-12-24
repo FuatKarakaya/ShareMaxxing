@@ -124,7 +124,9 @@ export function AiSearchBox({ onKeywordSearch }: { onKeywordSearch: (keyword: st
             </div>}
 
             {!busy && state.kind === 'unavailable' && <div className="space-y-3">
-              <Alert variant="info" title="Yapay zekâ araması şu an kullanılamıyor">{state.message}</Alert>
+              <Alert variant="info" title="Yapay zekâ araması şu an kullanılamıyor">
+                {state.message.replace(/^Yapay zekâ araması şu an kullanılamıyor\.?\s*/i, '') || 'Aşağıdaki düğmeyle anahtar kelime aramasına geçebilirsin.'}
+              </Alert>
               {keywordButton}
             </div>}
 

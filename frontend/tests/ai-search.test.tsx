@@ -62,5 +62,6 @@ test('when AI search is unavailable, says so and offers keyword search', async (
   aiAnswer = { status: 503, body: { error: { code: 'AI_SEARCH_UNAVAILABLE', message: 'Yapay zekâ araması şu an kullanılamıyor. Anahtar kelimeyle arayın.' } } }
   await searchFor('yemekhane')
   expect(await screen.findByText('Yapay zekâ araması şu an kullanılamıyor')).toBeInTheDocument()
+  expect(screen.getByText('Anahtar kelimeyle arayın.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Anahtar kelimeyle ara' })).toBeInTheDocument()
 })
