@@ -97,14 +97,15 @@ export async function embed(texts: string[]): Promise<{ model: string; vectors: 
   const config = settings('AI_EMBEDDING_MODEL');
   const body = await send(config, '/embeddings', { input: texts });
   try {
-    const answer = JSON.parse(body) as { data: { index: number; embedding: unknown }[] };
+    const answer = JSON.parse(body) as { data: { index?: number; embedding: unknown }[] };
     const vectors: number[][] = [];
     for (const item of answer.data) {
       const vector = item.embedding;
       if (!Array.isArray(vector) || !vector.length || !vector.every(value => typeof value === 'number' && Number.isFinite(value))) {
         throw new Error('Not a vector.');
       }
-      vectors[item.index] = vector;
+      // Gemini leaves out "index" when it is 0, so a missing index means the first text.
+      vectors[item.index ?? 0] = vector;
     }
     if (vectors.length !== texts.length || vectors.some(vector => !vector)) throw new Error('Missing vectors.');
     return { model: config.model, vectors };

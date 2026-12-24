@@ -115,6 +115,11 @@ describe('embeddings', () => {
     expect(JSON.parse(String(init?.body))).toEqual({ model: 'test-embedding', input: ['a', 'b'] });
   });
 
+  test('a missing index counts as the first text, as Gemini sends it', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ data: [{ embedding: [1, 0] }, { index: 1, embedding: [0, 1] }] })));
+    expect(await embed(['a', 'b'])).toEqual({ model: 'test-embedding', vectors: [[1, 0], [0, 1]] });
+  });
+
   test('a missing model, a missing vector or a non-number is reported as unavailable', async () => {
     const reason = (promise: Promise<unknown>) => promise.then(() => 'none', (error: AiUnavailableError) => error.reason);
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ data: [] })));
